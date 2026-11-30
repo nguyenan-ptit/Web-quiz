@@ -146,6 +146,16 @@ public class RoomSocket extends TextWebSocketHandler {
     var change=rooms.leave(user,room,this::online); grace.remove(user); publish(change,user);
     return reply("ROOM_LEFT",request,Map.of("reason","Bạn đã rời phòng.","roomId",room));
    }
+   if(type.equals("SUBMIT_ANSWER")){
+     String roundId = RoomService.text(p, "roundId", 36, false);
+     JsonNode choices = p.get("choiceIds");
+     require(choices != null && choices.isArray() && choices.size() > 0,"BAD_REQUEST", "Hãy gửi ít nhất một lựa chọn." );
+     List<Long> choiceIds = new ArrayList<>();
+     for(JsonNode choice : choices){
+      require(choice.isIntegralNumber() && choice.canConvertToLong() && choice.longValue() > 0, "BAD_REQUEST", "Đáp án lỗi. ");
+      choiceIds.add(choice.longValue());
+     }
+   }
    require(Set.of("TRANSFER_HOST","KICK_MEMBER").contains(type),"BAD_REQUEST","Loại thông điệp không được hỗ trợ.");
    var change=rooms.manage(user,room,type,RoomService.target(p),this::online);
    if(change.kicked()!=null) {

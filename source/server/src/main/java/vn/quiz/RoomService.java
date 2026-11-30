@@ -112,6 +112,31 @@ public class RoomService {
    return new Change(id,members,target,false);
   });
  }
+ public void updateConfig(long actor, String roomId, long quizSetId, int questionTimeMs){
+  tx.executeWithoutResult(transactionStatus -> {
+   var room = lockRoom(roomId);
+   long hostId = ((Number) room.get("host_user_id")).longValue();
+   require(hostId == actor, "FORBIDDEN",
+           "Chỉ chủ phòng được thay đổi cấu hình");
+   require(questionTimeMs >= 5_000 && questionTimeMs <= 300_000,
+           "BAD_REQUEST", "Thời gian mỗi câu phải từ 5 đến 300 giấy");
+   var titles = db.queryForList("""
+           SELECT title
+           From quiz_sets
+           where id = ?
+              and deleted_at is null and (owner_id = ? or visibility = "PUBLIC")
+           for share
+            """, String.class, quizSetId, actor);
+   require(!titles.isEmpty(), "INVALID_QUIZ_SET",
+           "Bộ đề không tồn tại hoặc bạn không có quyền sử dụng");
+   db.update("""
+            update rooms
+            set quiz_set_id = ?, question_time_ms = ?
+            where id = ?
+            """, quizSetId, questionTimeMs, roomId);
+  });
+
+ }
  /** Single policy for explicit leave and grace expiry. Caller serializes with joins and presence. */
  public Change leave(long actor,String id,LongPredicate online) {
   return tx.execute(s->{
