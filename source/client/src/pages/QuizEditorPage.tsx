@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { quizSetApi, validateQuestion, type QuestionInput } from '../mock/api';
+import { quizSetApi, validateQuestion, type QuestionInput } from '../lib/quiz-api';
 import { QTYPE_LABEL } from '../lib/format';
 import { notify } from '../store/live';
 import type { Question, QuestionType, QuizSet, Visibility } from '../types';
@@ -353,7 +353,7 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
           </div>
           <label className="field">
             <span className="field-label">Điểm tối đa</span>
-            <input type="number" inputMode="numeric" name="q-points" min={1} max={1000} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} />
+            <input type="number" inputMode="numeric" name="q-points" min={10} max={1000} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} />
           </label>
         </div>
         <label className="field">

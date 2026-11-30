@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { quizSetApi } from '../mock/api';
+import { quizSetApi } from '../lib/quiz-api';
 import { pct, QTYPE_LABEL } from '../lib/format';
 import { Empty, ErrorBox, PageHeader, Spinner } from '../components/ui';
 import { Icon } from '../components/icons';

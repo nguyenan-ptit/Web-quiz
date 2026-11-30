@@ -3,7 +3,7 @@ import WaitingRoom from './WaitingRoom';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { quizSetApi } from '../mock/api';
+import { quizSetApi } from '../lib/quiz-api';
 import { quizSocket } from '../lib/socket';
 import { fmtTime, MODE_LABEL } from '../lib/format';
 import { useAuth } from '../store/auth';

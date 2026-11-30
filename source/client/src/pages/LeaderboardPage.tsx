@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { statsApi } from '../mock/api';
+import { statsApi } from '../lib/game-api';
 import { pct } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { Avatar, Empty, ErrorBox, PageHeader, Spinner } from '../components/ui';

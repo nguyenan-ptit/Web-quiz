@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { quizSetApi } from '../mock/api';
+import { quizSetApi } from '../lib/quiz-api';
 import { fmtDateTime } from '../lib/format';
 import { notify } from '../store/live';
 import { useAuth } from '../store/auth';

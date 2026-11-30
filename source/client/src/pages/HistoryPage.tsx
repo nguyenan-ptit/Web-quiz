@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { gameApi } from '../mock/api';
+import { gameApi } from '../lib/game-api';
 import { fmtDateTime, fmtDuration, GAME_STATUS_LABEL, MODE_LABEL } from '../lib/format';
 import { Empty, ErrorBox, PageHeader, Spinner, Tabs, useUrlState } from '../components/ui';
 

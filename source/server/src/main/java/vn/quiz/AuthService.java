@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class AuthService {
- public record Identity(String sessionId,long userId,String displayName,boolean isGuest,Instant expiresAt) {}
+ public record Identity(String sessionId,long userId,String displayName,boolean isGuest,String role,Instant expiresAt) {
+  public boolean isAdmin() { return "ADMIN".equals(role); }
+ }
  public record User(long userId,String displayName,boolean isGuest) {}
  public record Login(String token,User user) {}
  final JdbcTemplate db; final TransactionTemplate tx; final Clock clock;
@@ -22,10 +24,13 @@ public class AuthService {
   catch(NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
  }
  public User user(Identity i) { return new User(i.userId(),i.displayName(),i.isGuest()); }
+ public Identity fromHeader(String header) {
+  return authenticate(header!=null && header.startsWith("Bearer ")?header.substring(7):null);
+ }
  public Identity authenticate(String token) {
   Problem.require(token!=null && token.length()>=32 && token.length()<=128,"UNAUTHENTICATED","Phiên không còn hợp lệ. Vui lòng đăng nhập lại.");
-  var rows=db.query("SELECT s.id,s.user_id,u.display_name,u.is_guest,s.expires_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='ACTIVE'",
-   (r,n)->new Identity(r.getString(1),r.getLong(2),r.getString(3),r.getBoolean(4),r.getTimestamp(5).toInstant()),hash(token),Timestamp.from(clock.instant()));
+  var rows=db.query("SELECT s.id,s.user_id,u.display_name,u.is_guest,u.role,s.expires_at FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND u.status='ACTIVE'",
+   (r,n)->new Identity(r.getString(1),r.getLong(2),r.getString(3),r.getBoolean(4),r.getString(5),r.getTimestamp(6).toInstant()),hash(token),Timestamp.from(clock.instant()));
   Problem.require(!rows.isEmpty(),"UNAUTHENTICATED","Phiên đã hết hạn hoặc bị thu hồi.");
   Identity i=rows.get(0);
   db.update("UPDATE user_sessions SET last_seen_at=? WHERE id=? AND (last_seen_at IS NULL OR last_seen_at<?)",Timestamp.from(clock.instant()),i.sessionId(),Timestamp.from(clock.instant().minusSeconds(60)));
