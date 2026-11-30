@@ -56,7 +56,7 @@ export default function QuizStatsPage() {
       {data.gameCount === 0 ? (
         <Empty title="Chưa có trận nào dùng bộ đề này">Tạo phòng và chơi thử để có số liệu.</Empty>
       ) : (
-        <div className="panel panel-flush table-wrap">
+        <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng thống kê từng câu hỏi">
           <table className="table">
             <thead>
               <tr>

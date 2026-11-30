@@ -208,6 +208,54 @@ function UserMenu() {
   );
 }
 
+/** Nút chuyển Sáng/Tối 2 trạng thái theo chuẩn dark-mode-toggle (mặc định theo hệ thống, đồng bộ đa tab). */
+function ThemeToggle() {
+  useEffect(() => {
+    const syncFromStorage = (e: StorageEvent) => {
+      if (e.key !== 'color-scheme') return;
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+      if (meta) meta.content = e.newValue ?? 'light dark';
+    };
+    window.addEventListener('storage', syncFromStorage);
+    return () => window.removeEventListener('storage', syncFromStorage);
+  }, []);
+
+  const toggle = () => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const systemScheme = systemDark ? 'dark' : 'light';
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem('color-scheme');
+    } catch {
+      /* ignore storage restrictions */
+    }
+    const rendered = stored === 'light' || stored === 'dark' ? stored : systemScheme;
+    const target = rendered === 'dark' ? 'light' : 'dark';
+
+    try {
+      if (target === systemScheme) localStorage.removeItem('color-scheme');
+      else localStorage.setItem('color-scheme', target);
+    } catch {
+      /* still apply to current page */
+    }
+    if (meta) meta.content = target === systemScheme ? 'light dark' : target;
+  };
+
+  return (
+    <button type="button" className="icon-btn theme-toggle" onClick={toggle} title="Đổi giao diện Sáng / Tối">
+      <span className="theme-opt-dark">
+        <Icon name="moon" size={18} />
+        <span className="sr-only">Chuyển sang giao diện tối</span>
+      </span>
+      <span className="theme-opt-light">
+        <Icon name="sun" size={18} />
+        <span className="sr-only">Chuyển sang giao diện sáng</span>
+      </span>
+    </button>
+  );
+}
+
 export function Layout() {
   const user = useAuth((s) => s.user);
   const room = useLive((s) => s.room);
@@ -223,13 +271,14 @@ export function Layout() {
       <header className="masthead">
         <div className="masthead-inner">
           <Link to="/lobby" className="wordmark" translate="no" aria-label="Quiz Online – về sảnh">
+            <span className="wordmark-mark" aria-hidden="true">Q</span>
             Quiz<span>online</span>
           </Link>
           <nav className="nav" aria-label="Điều hướng chính">
             <NavLink to="/lobby">Sảnh</NavLink>
-            {mockEnabled && !user?.isGuest && <NavLink to="/quiz-sets">Bộ đề</NavLink>}
-            {mockEnabled && !user?.isGuest && <NavLink to="/history">Lịch sử</NavLink>}
-            {mockEnabled && <NavLink to="/leaderboard">Xếp hạng</NavLink>}
+            {!user?.isGuest && <NavLink to="/quiz-sets">Bộ đề</NavLink>}
+            {!user?.isGuest && <NavLink to="/history">Lịch sử</NavLink>}
+            <NavLink to="/leaderboard">Xếp hạng</NavLink>
             {mockEnabled && user?.role === 'ADMIN' && <NavLink to="/admin">Quản trị</NavLink>}
           </nav>
           <div className="masthead-right">
@@ -242,6 +291,7 @@ export function Layout() {
               </Link>
             )}
             <ConnectionStatus />
+            <ThemeToggle />
             <button
               className={`icon-btn ${dev ? 'is-on' : ''}`}
               onClick={() => setDev(!dev)}

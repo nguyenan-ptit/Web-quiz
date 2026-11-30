@@ -16,7 +16,7 @@ export default function LeaderboardPage() {
       ) : !data?.length ? (
         <Empty title="Chưa có dữ liệu" />
       ) : (
-        <div className="panel panel-flush table-wrap">
+        <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng xếp hạng người chơi">
           <table className="table">
             <thead>
               <tr>

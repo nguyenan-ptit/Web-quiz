@@ -44,7 +44,7 @@ function Users() {
   return (
     <>
       <ErrorBox error={error} />
-      <div className="panel panel-flush table-wrap">
+      <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng quản lý dữ liệu">
         <table className="table">
           <thead>
             <tr>
@@ -129,7 +129,7 @@ function Sets() {
   return (
     <>
       <ErrorBox error={error} />
-      <div className="panel panel-flush table-wrap">
+      <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng quản lý dữ liệu">
         <table className="table">
           <thead>
             <tr>

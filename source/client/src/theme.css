@@ -1,0 +1,800 @@
+/* =========================================================================
+   Quiz Online — Vibrant EdTech Design System + Modern Web Guidance
+   - Adaptive Light & Dark color-scheme (light-dark() + media fallback)
+   - Native <dialog> modal with overscroll containment & ::backdrop
+   - Responsive container-queried sticky tables
+   - Energetic Quiz palette (Indigo/Violet primary + playful A/B/C/D accents)
+   ========================================================================= */
+
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Raw palette tokens */
+  --paper-light: #f6f7fe;
+  --paper-dark: #0d101b;
+  --paper-deep-light: #eceefe;
+  --paper-deep-dark: #161b2e;
+  --sheet-light: #ffffff;
+  --sheet-dark: #141828;
+
+  --ink-light: #131629;
+  --ink-dark: #f2f4ff;
+  --ink-2-light: #3b4163;
+  --ink-2-dark: #c5cbe6;
+  --muted-light: #5c6385;
+  --muted-dark: #949ec4;
+
+  --rule-light: #d7dbf2;
+  --rule-dark: #272f4a;
+  --rule-soft-light: #e8ebfa;
+  --rule-soft-dark: #1d233a;
+
+  /* Vibrant Indigo-Violet brand */
+  --accent-light: #5b46f5;
+  --accent-dark: #8c7dff;
+  --accent-hover-light: #4732e2;
+  --accent-hover-dark: #a295ff;
+  --accent-ink-light: #ffffff;
+  --accent-ink-dark: #0e1021;
+  --accent-soft-light: #eeecff;
+  --accent-soft-dark: #221f45;
+  --accent-edge-light: #3c28c8;
+  --accent-edge-dark: #6351e0;
+
+  /* Secondary playful pop (Coral / Pink / Amber / Emerald / Sky) */
+  --pop-pink: #ec4899;
+  --pop-amber: #f59e0b;
+  --pop-sky: #0ea5e9;
+  --pop-emerald: #10b981;
+
+  --good-light: #15803d;
+  --good-dark: #4ade80;
+  --good-soft-light: #e7f9ee;
+  --good-soft-dark: #122b20;
+  --good-text-light: #14532d;
+  --good-text-dark: #86efac;
+
+  --bad-light: #dc2626;
+  --bad-dark: #f87171;
+  --bad-soft-light: #feecec;
+  --bad-soft-dark: #33171b;
+  --bad-text-light: #7f1d1d;
+  --bad-text-dark: #fca5a5;
+
+  --warn-light: #b45309;
+  --warn-dark: #fbbf24;
+  --warn-soft-light: #fff4e0;
+  --warn-soft-dark: #32240d;
+  --warn-text-light: #78350f;
+  --warn-text-dark: #fde68a;
+
+  --masthead-bg-light: rgba(255, 255, 255, 0.86);
+  --masthead-bg-dark: rgba(13, 16, 27, 0.84);
+  --selection-light: #dcd7ff;
+  --selection-dark: #3b2f8f;
+  --scrollbar-track-light: #eceefe;
+  --scrollbar-track-dark: #141828;
+  --scrollbar-thumb-light: #8e96bd;
+  --scrollbar-thumb-dark: #4a5580;
+
+  /* Base (light) fallback values for browsers without light-dark() */
+  --paper: var(--paper-light);
+  --paper-deep: var(--paper-deep-light);
+  --sheet: var(--sheet-light);
+  --ink: var(--ink-light);
+  --ink-2: var(--ink-2-light);
+  --muted: var(--muted-light);
+  --rule: var(--rule-light);
+  --rule-soft: var(--rule-soft-light);
+  --accent: var(--accent-light);
+  --accent-hover: var(--accent-hover-light);
+  --accent-ink: var(--accent-ink-light);
+  --accent-soft: var(--accent-soft-light);
+  --accent-edge: var(--accent-edge-light);
+  --good: var(--good-light);
+  --good-soft: var(--good-soft-light);
+  --good-text: var(--good-text-light);
+  --bad: var(--bad-light);
+  --bad-soft: var(--bad-soft-light);
+  --bad-text: var(--bad-text-light);
+  --warn: var(--warn-light);
+  --warn-soft: var(--warn-soft-light);
+  --warn-text: var(--warn-text-light);
+  --masthead-bg: var(--masthead-bg-light);
+  --selection-bg: var(--selection-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  --radius: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 2px 6px rgba(24, 29, 72, 0.05);
+  --shadow: 0 4px 16px rgba(31, 36, 92, 0.07), 0 1px 3px rgba(31, 36, 92, 0.04);
+  --shadow-lg: 0 16px 42px rgba(24, 29, 72, 0.14), 0 2px 8px rgba(24, 29, 72, 0.06);
+
+  /* Fallback for dark preference when light-dark() is unavailable */
+  @media (prefers-color-scheme: dark) {
+    --paper: var(--paper-dark);
+    --paper-deep: var(--paper-deep-dark);
+    --sheet: var(--sheet-dark);
+    --ink: var(--ink-dark);
+    --ink-2: var(--ink-2-dark);
+    --muted: var(--muted-dark);
+    --rule: var(--rule-dark);
+    --rule-soft: var(--rule-soft-dark);
+    --accent: var(--accent-dark);
+    --accent-hover: var(--accent-hover-dark);
+    --accent-ink: var(--accent-ink-dark);
+    --accent-soft: var(--accent-soft-dark);
+    --accent-edge: var(--accent-edge-dark);
+    --good: var(--good-dark);
+    --good-soft: var(--good-soft-dark);
+    --good-text: var(--good-text-dark);
+    --bad: var(--bad-dark);
+    --bad-soft: var(--bad-soft-dark);
+    --bad-text: var(--bad-text-dark);
+    --warn: var(--warn-dark);
+    --warn-soft: var(--warn-soft-dark);
+    --warn-text: var(--warn-text-dark);
+    --masthead-bg: var(--masthead-bg-dark);
+    --selection-bg: var(--selection-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+
+  /* Modern adaptive tokens via light-dark() */
+  @supports (color: light-dark(white, black)) {
+    --paper: light-dark(var(--paper-light), var(--paper-dark));
+    --paper-deep: light-dark(var(--paper-deep-light), var(--paper-deep-dark));
+    --sheet: light-dark(var(--sheet-light), var(--sheet-dark));
+    --ink: light-dark(var(--ink-light), var(--ink-dark));
+    --ink-2: light-dark(var(--ink-2-light), var(--ink-2-dark));
+    --muted: light-dark(var(--muted-light), var(--muted-dark));
+    --rule: light-dark(var(--rule-light), var(--rule-dark));
+    --rule-soft: light-dark(var(--rule-soft-light), var(--rule-soft-dark));
+    --accent: light-dark(var(--accent-light), var(--accent-dark));
+    --accent-hover: light-dark(var(--accent-hover-light), var(--accent-hover-dark));
+    --accent-ink: light-dark(var(--accent-ink-light), var(--accent-ink-dark));
+    --accent-soft: light-dark(var(--accent-soft-light), var(--accent-soft-dark));
+    --accent-edge: light-dark(var(--accent-edge-light), var(--accent-edge-dark));
+    --good: light-dark(var(--good-light), var(--good-dark));
+    --good-soft: light-dark(var(--good-soft-light), var(--good-soft-dark));
+    --good-text: light-dark(var(--good-text-light), var(--good-text-dark));
+    --bad: light-dark(var(--bad-light), var(--bad-dark));
+    --bad-soft: light-dark(var(--bad-soft-light), var(--bad-soft-dark));
+    --bad-text: light-dark(var(--bad-text-light), var(--bad-text-dark));
+    --warn: light-dark(var(--warn-light), var(--warn-dark));
+    --warn-soft: light-dark(var(--warn-soft-light), var(--warn-soft-dark));
+    --warn-text: light-dark(var(--warn-text-light), var(--warn-text-dark));
+    --masthead-bg: light-dark(var(--masthead-bg-light), var(--masthead-bg-dark));
+    --selection-bg: light-dark(var(--selection-light), var(--selection-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+
+  accent-color: var(--accent);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+body {
+  background:
+    radial-gradient(900px 420px at 8% -10%, color-mix(in oklab, var(--accent) 11%, transparent), transparent 65%),
+    radial-gradient(760px 380px at 95% -5%, color-mix(in oklab, var(--pop-pink) 9%, transparent), transparent 60%),
+    var(--paper);
+  background-attachment: fixed;
+  color: var(--ink);
+}
+
+::selection {
+  background: var(--selection-bg);
+}
+
+/* Visually hidden helper for accessible labels */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Theme toggle icon branching (no JS needed to stay in sync with OS) ---------- */
+.theme-toggle .theme-opt-light {
+  display: none;
+}
+.theme-toggle .theme-opt-dark {
+  display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-dark {
+    display: none;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-light {
+    display: inline-flex;
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-dark {
+  display: none;
+}
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-light {
+  display: inline-flex;
+}
+
+/* ---------- Masthead & Navigation ---------- */
+.masthead {
+  background: var(--masthead-bg);
+  backdrop-filter: saturate(1.7) blur(14px);
+  border-bottom: 1px solid var(--rule);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 1.12rem;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  color: var(--ink);
+}
+.wordmark-mark {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--accent-light), var(--pop-pink));
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(91, 70, 245, 0.32);
+}
+.wordmark span:not(.wordmark-mark) {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nav a {
+  position: relative;
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition: background-color 0.16s, color 0.16s;
+}
+.nav a:hover {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+/* WCAG 1.4.1: indicate active page with pill background + bold + bottom dot, not color alone */
+.nav a[aria-current="page"],
+.nav a.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.nav a[aria-current="page"]::after,
+.nav a.active::after {
+  content: '';
+  position: absolute;
+  inset-inline: 16px;
+  inset-block-end: 2px;
+  block-size: 2.5px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* ---------- Cards, Panels, Surfaces ---------- */
+.panel,
+.card,
+.set-card,
+.room-card,
+.login-card,
+.sheet,
+.result-card,
+.stat-card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.set-card,
+.room-card {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.set-card:hover,
+.room-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--rule));
+  box-shadow: var(--shadow-lg);
+}
+
+/* ---------- Tactile Vibrant Buttons ---------- */
+.btn {
+  border-radius: var(--radius);
+  font-weight: 600;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  color: var(--ink);
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.btn:hover:not(:disabled) {
+  background: var(--paper-deep);
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--rule));
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 78%, var(--pop-pink)));
+  border-color: transparent;
+  color: var(--accent-ink);
+  box-shadow: 0 3px 0 var(--accent-edge), 0 8px 20px color-mix(in oklab, var(--accent) 26%, transparent);
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--accent-hover), color-mix(in oklab, var(--accent-hover) 78%, var(--pop-pink)));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 0 var(--accent-edge), 0 12px 24px color-mix(in oklab, var(--accent) 34%, transparent);
+}
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--accent-edge);
+}
+
+.btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+}
+.btn-quiet:hover:not(:disabled) {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+.btn-danger {
+  background: var(--bad-soft);
+  border-color: color-mix(in oklab, var(--bad) 35%, transparent);
+  color: var(--bad-text);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--bad);
+  color: #ffffff;
+}
+
+.icon-btn {
+  border-radius: 10px;
+  color: var(--ink-2);
+  border: 1px solid transparent;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.icon-btn:hover {
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+.icon-btn.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+/* ---------- Form inputs (khớp cả <input> không ghi type và autofill trình duyệt) ---------- */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='submit']):not([type='button']),
+.field input,
+.field select,
+.field textarea,
+select,
+textarea {
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--sheet) inset;
+  box-shadow: 0 0 0 1000px var(--sheet) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-out 0s;
+}
+input:not([type='checkbox']):not([type='radio']):focus-visible,
+.field input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+.search {
+  background: var(--paper-deep);
+}
+.search input {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.search:focus-within {
+  background: var(--sheet);
+  border-color: var(--accent);
+  outline: 3px solid color-mix(in oklab, var(--accent) 24%, transparent);
+}
+.segmented {
+  background: var(--paper-deep);
+}
+.segmented button {
+  color: var(--ink-2);
+}
+.segmented button.active {
+  background: var(--sheet);
+  color: var(--ink);
+}
+.toggle-track {
+  background: var(--rule);
+}
+
+/* ---------- Alerts & Badges (adapt cleanly to dark mode) ---------- */
+.alert-error {
+  background: var(--bad-soft);
+  border-color: var(--bad);
+  color: var(--bad-text);
+}
+.alert-warn {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn-text);
+}
+.alert-good {
+  background: var(--good-soft);
+  border-color: var(--good);
+  color: var(--good-text);
+}
+
+.badge {
+  border-radius: 999px;
+  font-weight: 700;
+}
+.badge-accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge-good {
+  background: var(--good-soft);
+  color: var(--good-text);
+}
+.badge-bad {
+  background: var(--bad-soft);
+  color: var(--bad-text);
+}
+.badge-warn {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+
+/* ---------- Tabs ---------- */
+.tabs {
+  gap: 8px;
+  border-bottom: 1.5px solid var(--rule);
+}
+.tab {
+  padding: 10px 14px;
+  border-radius: 10px 10px 0 0;
+  font-weight: 600;
+}
+.tab.active {
+  color: var(--accent);
+  border-bottom: 3px solid var(--accent);
+  background: color-mix(in oklab, var(--accent-soft) 65%, transparent);
+}
+
+/* ---------- Native <dialog> Modal (modern-web-guidance: dialog + light-dismiss + overscroll) ---------- */
+dialog.quiz-dialog {
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--sheet);
+  color: var(--ink);
+  inline-size: min(520px, calc(100dvw - 24px));
+  max-block-size: calc(100dvh - 32px);
+  box-shadow: var(--shadow-lg);
+  overflow: auto;
+}
+dialog.quiz-dialog.modal-wide {
+  inline-size: min(760px, calc(100dvw - 24px));
+}
+dialog.quiz-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.quiz-dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog.quiz-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(13, 16, 35, 0.56);
+  backdrop-filter: blur(6px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.quiz-dialog {
+    transition: opacity 0.18s ease, transform 0.18s ease, overlay 0.18s ease, display 0.18s ease;
+    transition-behavior: allow-discrete;
+  }
+  dialog.quiz-dialog[open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  @starting-style {
+    dialog.quiz-dialog[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+}
+
+.quiz-dialog .modal-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--rule);
+  padding: 16px 20px;
+}
+.quiz-dialog .modal-head h1 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.quiz-dialog .modal-body {
+  padding: 20px;
+  overflow-y: auto;
+}
+.quiz-dialog .modal-foot {
+  position: sticky;
+  inset-block-end: 0;
+  background: var(--sheet);
+  border-top: 1px solid var(--rule);
+  padding: 14px 20px;
+}
+
+/* ---------- Responsive Tables (sticky header + container query) ---------- */
+.table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(620px, 75dvh);
+  container-type: inline-size;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+.table-wrap .table {
+  border-collapse: separate;
+  border-spacing: 0;
+  inline-size: 100%;
+}
+.table-wrap .table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+.table-wrap .table th {
+  background: var(--paper-deep);
+  border-bottom: 1.5px solid var(--rule);
+  padding: 12px 14px;
+}
+.table-wrap .table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--rule-soft);
+}
+.table-wrap .table tbody tr:hover {
+  background: color-mix(in oklab, var(--accent-soft) 45%, transparent);
+}
+
+/* ---------- Vibrant Quiz Play Experience (A/B/C/D energetic badges) ---------- */
+.choice {
+  border: 2px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: 0 3px 0 var(--rule);
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.choice:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow: 0 5px 0 color-mix(in oklab, var(--accent) 40%, var(--rule));
+}
+.choice.picked,
+.choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 3px 0 var(--accent);
+}
+.choice .choice-key {
+  font-weight: 800;
+  border-radius: 9px;
+  color: #ffffff;
+  border: none;
+  background: var(--accent);
+}
+.choice:nth-child(4n + 1) .choice-key {
+  background: #5b46f5;
+}
+.choice:nth-child(4n + 2) .choice-key {
+  background: #0284c7;
+}
+.choice:nth-child(4n + 3) .choice-key {
+  background: #d97706;
+}
+.choice:nth-child(4n + 4) .choice-key {
+  background: #db2777;
+}
+
+/* ---------- User Menu & Popovers in Dark Mode ---------- */
+.usermenu-pop,
+.toast {
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-lg);
+}
+.usermenu-btn {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--ink);
+}
+.usermenu-btn:hover {
+  background: var(--paper-deep);
+}
+
+/* ---------- Login Hero Glow ---------- */
+.login-shell {
+  min-block-size: 100dvh;
+}
+.login-card {
+  border-top: 4px solid var(--accent);
+}
+
+/* ---------- Comprehensive Dark/Light surface overrides for legacy #fff/#fafafb rules ---------- */
+.empty {
+  background: var(--sheet);
+  border: 1.5px dashed var(--rule);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
+}
+.empty-title {
+  color: var(--ink);
+}
+.kbd {
+  background: var(--paper-deep);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+.table th {
+  background: var(--paper-deep);
+  color: var(--muted);
+}
+.table tbody tr:hover td {
+  background: color-mix(in oklab, var(--accent-soft) 50%, var(--sheet));
+}
+.room-row:hover,
+.member:hover,
+.demo-item:hover {
+  background: color-mix(in oklab, var(--accent-soft) 45%, var(--sheet));
+}
+.code-stamp:hover {
+  background: var(--accent-soft);
+}
+.chat-text {
+  background: var(--paper-deep);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+.answer {
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--rule);
+}
+.answer:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent-soft) 60%, var(--sheet));
+}
+.answer.picked {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.answer.correct {
+  border-color: var(--good);
+  background: var(--good-soft);
+}
+.answer.wrong {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+.reconnect-overlay {
+  background: color-mix(in oklab, var(--sheet) 94%, transparent);
+  color: var(--ink);
+}
+.title-input,
+.desc-input {
+  background: transparent;
+  border-color: transparent;
+}
+.title-input:hover,
+.desc-input:hover {
+  border-color: var(--rule);
+  background: color-mix(in oklab, var(--sheet) 60%, transparent);
+}
+.title-input:focus-visible,
+.desc-input:focus-visible {
+  background: var(--sheet);
+  border-color: var(--accent);
+}
+
+/* ---------- Forced Colors Mode (Windows High Contrast) ---------- */
+@media (forced-colors: active) {
+  .panel,
+  .card,
+  .set-card,
+  .room-card,
+  .btn,
+  .choice,
+  dialog.quiz-dialog,
+  .table-wrap {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .nav a[aria-current="page"],
+  .nav a.active {
+    outline: 2px solid Highlight;
+  }
+  .btn-primary {
+    border: 2px solid ButtonText;
+  }
+}

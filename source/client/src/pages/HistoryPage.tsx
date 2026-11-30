@@ -35,7 +35,7 @@ export default function HistoryPage() {
           }
         />
       ) : (
-        <div className="panel panel-flush table-wrap">
+        <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng lịch sử trận đấu">
           <table className="table">
             <thead>
               <tr>

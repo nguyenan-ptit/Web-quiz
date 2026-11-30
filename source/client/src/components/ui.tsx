@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { initials } from '../lib/format';
 import { Icon } from './icons';
@@ -76,29 +76,68 @@ export function Modal({
   wide?: boolean;
 }) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+
+    const handleClose = () => {
+      // Bỏ qua sự kiện close bất đồng bộ còn sót từ lần cleanup của React StrictMode khi dialog đã mở lại
+      if (dialog.open) return;
+      dialog.returnValue = '';
+      onCloseRef.current();
     };
-  }, [onClose]);
+    dialog.addEventListener('close', handleClose);
+
+    // Fallback light-dismiss cho trình duyệt chưa hỗ trợ <dialog closedby="any"> (Safari)
+    let cleanupFallback: (() => void) | undefined;
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const outside = (e: PointerEvent) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      const onDown = (e: PointerEvent) => {
+        pressedOutside = outside(e);
+      };
+      const onUp = (e: PointerEvent) => {
+        if (pressedOutside && outside(e)) dialog.close();
+      };
+      dialog.addEventListener('pointerdown', onDown);
+      dialog.addEventListener('pointerup', onUp);
+      cleanupFallback = () => {
+        dialog.removeEventListener('pointerdown', onDown);
+        dialog.removeEventListener('pointerup', onUp);
+      };
+    }
+
+    return () => {
+      dialog.removeEventListener('close', handleClose);
+      cleanupFallback?.();
+      if (dialog.open) dialog.close();
+    };
+  }, []);
+
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <div className="modal-head">
-          <h2 id={titleId}>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Đóng hộp thoại">
-            <Icon name="close" />
-          </button>
-        </div>
-        <div className="modal-body">{children}</div>
-        {footer && <div className="modal-foot">{footer}</div>}
+    <dialog
+      ref={dialogRef}
+      className={`quiz-dialog ${wide ? 'modal-wide' : ''}`}
+      aria-labelledby={titleId}
+      {...({ closedby: 'any' } as Record<string, string>)}
+    >
+      <div className="modal-head">
+        <h1 id={titleId}>{title}</h1>
+        <button type="button" className="icon-btn" onClick={() => dialogRef.current?.close()} aria-label="Đóng hộp thoại">
+          <Icon name="close" />
+        </button>
       </div>
-    </div>
+      <div className="modal-body">{children}</div>
+      {footer && <div className="modal-foot">{footer}</div>}
+    </dialog>
   );
 }
 
