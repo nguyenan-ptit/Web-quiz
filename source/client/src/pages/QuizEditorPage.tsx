@@ -20,7 +20,7 @@ export default function QuizEditorPage() {
     qc.invalidateQueries({ queryKey: ['quiz-set', id] });
     qc.invalidateQueries({ queryKey: ['quiz-sets'] });
   };
-  const move = useMutation({ mutationFn: (a: { qid: number; dir: -1 | 1 }) => quizSetApi.moveQuestion(id, a.qid, a.dir), onSuccess: refresh });
+  const move = useMutation({ mutationFn: (a: { qid: number; dir: -1 | 1 }) => quizSetApi.moveQuestion(id, a.qid, a.dir), onSuccess: refresh, onError: (e) => notify((e as Error).message, 'error') });
   const del = useMutation({
     mutationFn: (qid: number) => quizSetApi.deleteQuestion(id, qid),
     onSuccess: () => {
@@ -111,7 +111,7 @@ export default function QuizEditorPage() {
                 <button className="btn btn-sm" onClick={() => setEditing(q)}>
                   Sửa
                 </button>
-                <button className="btn btn-sm btn-danger-quiet" onClick={() => setToDelete(q)}>
+                <button className="btn btn-sm btn-danger-quiet" onClick={() => { del.reset(); setToDelete(q); }}>
                   Xóa
                 </button>
               </div>
@@ -137,6 +137,7 @@ export default function QuizEditorPage() {
             </>
           }
         >
+          <ErrorBox error={del.error} />
           <blockquote className="quote">{toDelete.content}</blockquote>
           <p className="muted small">Các trận đã chơi không bị ảnh hưởng.</p>
         </Modal>
@@ -404,7 +405,7 @@ function ImportModal({ setId, onClose, onDone }: { setId: number; onClose: () =>
       <div className="form">
         <p className="note">
           Mỗi dòng một câu: <code translate="no">type,content,lựa chọn…,correct,timeSec,points,explanation</code>. Cột <code translate="no">correct</code> là số thứ
-          tự đáp án đúng; nhiều đáp án ngăn bằng <code translate="no">|</code>.
+          tự đáp án đúng; nhiều đáp án ngăn bằng <code translate="no">|</code>. Nội dung có dấu phẩy phải đặt trong ngoặc kép.
         </p>
         <label className="field">
           <span className="field-label">Chọn file</span>

@@ -85,6 +85,17 @@ public class GameHistoryService {
       List<GamePlayerDto> players,
       List<PlayerRoundDto> rounds) {}
 
+  public record MyResultDto(
+      String gameId,
+      String quizTitleSnapshot,
+      String status,
+      String startedAt,
+      String endedAt,
+      int playerCount,
+      GamePlayerDto player,
+      List<GameQuestionDto> questions,
+      List<PlayerRoundDto> rounds) {}
+
   public record GlobalLeaderboardEntryDto(
       long userId,
       String displayName,
@@ -280,6 +291,25 @@ public class GameHistoryService {
         questions,
         players,
         rounds);
+  }
+
+  /** Kết quả của riêng người gọi; khách vẫn xem được trận mình đã chơi. */
+  public MyResultDto getMyResult(AuthService.Identity actor, String gameId) {
+    GameDetailDto game = getDetail(actor, gameId);
+    GamePlayerDto me = game.players().stream()
+        .filter(p -> p.userId() == actor.userId())
+        .findFirst()
+        .orElseThrow(() -> new Problem("FORBIDDEN", "Bạn không tham gia trận này."));
+    return new MyResultDto(
+        game.id(),
+        game.quizTitleSnapshot(),
+        game.status(),
+        game.startedAt(),
+        game.endedAt(),
+        game.players().size(),
+        me,
+        game.questions(),
+        game.rounds().stream().filter(r -> r.gamePlayerId() == me.id()).toList());
   }
 
   public List<GlobalLeaderboardEntryDto> leaderboard() {

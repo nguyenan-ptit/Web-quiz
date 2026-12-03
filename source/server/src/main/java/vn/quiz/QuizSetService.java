@@ -392,64 +392,26 @@ public class QuizSetService {
           Integer.class, setId);
       int nextPos = (maxPos == null ? 0 : maxPos) + 1;
 
-      String[] rawLines = csv.split("\\r?\\n");
+      List<CsvRow> rows = parseCsv(csv);
       List<String> errors = new ArrayList<>();
       int added = 0;
-      int lineIdx = 0;
-      for (String rawLine : rawLines) {
-        String line = rawLine.trim();
-        if (line.isEmpty()) continue;
-        if (lineIdx == 0 && line.toLowerCase(Locale.ROOT).startsWith("type")) {
-          lineIdx++;
+      int headerCols = 0;
+      for (int r = 0; r < rows.size(); r++) {
+        CsvRow row = rows.get(r);
+        if (r == 0 && "type".equalsIgnoreCase(row.cols().get(0))) {
+          headerCols = row.cols().size();
           continue;
         }
-        int rowNum = lineIdx + 1;
-        lineIdx++;
-        String[] cols = Arrays.stream(line.split(",", -1)).map(String::trim).toArray(String[]::new);
-        if (cols.length < 4) {
-          errors.add("Dòng " + rowNum + ": thiếu cột dữ liệu");
-          continue;
-        }
-        String type = QUESTION_TYPES.contains(cols[0].toUpperCase(Locale.ROOT))
-            ? cols[0].toUpperCase(Locale.ROOT)
-            : "SINGLE";
-        String content = cols[1];
-        int correctIdx = -1;
-        for (int i = 2; i < cols.length; i++) {
-          if (cols[i].matches("\\d+(\\|\\d+)*")) {
-            correctIdx = i;
-            break;
-          }
-        }
-        if (correctIdx < 0) {
-          errors.add("Dòng " + rowNum + ": thiếu cột đáp án đúng");
-          continue;
-        }
-        Set<Integer> correctSet = new HashSet<>();
-        for (String p : cols[correctIdx].split("\\|")) {
-          correctSet.add(Integer.parseInt(p));
-        }
-        List<ChoiceInput> choices = new ArrayList<>();
-        for (int i = 2; i < correctIdx; i++) {
-          choices.add(new ChoiceInput(cols[i], correctSet.contains(i - 1)));
-        }
-        Integer timeLimitMs = parsePositiveInt(cols, correctIdx + 1);
-        if (timeLimitMs != null) timeLimitMs = timeLimitMs * 1000;
-        Integer points = parsePositiveInt(cols, correctIdx + 2);
-        String explanation = correctIdx + 3 < cols.length && !cols[correctIdx + 3].isEmpty()
-            ? cols[correctIdx + 3]
-            : null;
         try {
-          QuestionInput validated = validateQuestion(
-              new QuestionInput(type, content, null, timeLimitMs, points == null ? 100 : points, explanation, choices));
+          QuestionInput q = csvQuestion(row.cols(), headerCols);
           db.update(
               "INSERT INTO questions(quiz_set_id, type, content, image_url, time_limit_ms, points, explanation, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-              setId, validated.type(), validated.content(), null, validated.timeLimitMs(), validated.points(), validated.explanation(), nextPos++);
+              setId, q.type(), q.content(), null, q.timeLimitMs(), q.points(), q.explanation(), nextPos++);
           long qid = db.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-          insertChoices(qid, validated.choices());
+          insertChoices(qid, q.choices());
           added++;
         } catch (Problem p) {
-          errors.add("Dòng " + rowNum + ": " + p.getMessage());
+          errors.add("Dòng " + row.line() + ": " + p.getMessage());
         }
       }
       if (added > 0) touchSet(setId);
@@ -507,14 +469,84 @@ public class QuizSetService {
         questionStats);
   }
 
-  private static Integer parsePositiveInt(String[] cols, int idx) {
-    if (idx >= cols.length || cols[idx].isEmpty()) return null;
-    try {
-      int v = Integer.parseInt(cols[idx]);
-      return v > 0 ? v : null;
-    } catch (NumberFormatException e) {
-      return null;
+  private record CsvRow(int line, List<String> cols) {}
+
+  /** Tách CSV theo RFC 4180: ô trong ngoặc kép được chứa dấu phẩy, xuống dòng và "" (dấu ngoặc kép). */
+  private static List<CsvRow> parseCsv(String csv) {
+    List<CsvRow> rows = new ArrayList<>();
+    List<String> cols = new ArrayList<>();
+    StringBuilder cell = new StringBuilder();
+    boolean quoted = false;
+    int line = 1;
+    int rowLine = 1;
+    String text = csv.replace("\uFEFF", "").replace("\r\n", "\n").replace('\r', '\n') + "\n";
+    for (int i = 0; i < text.length(); i++) {
+      char ch = text.charAt(i);
+      if (ch == '\n') line++;
+      if (quoted) {
+        if (ch != '"') {
+          cell.append(ch);
+        } else if (text.charAt(i + 1) == '"') {
+          cell.append('"');
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else if (ch == '"' && cell.toString().isBlank()) {
+        cell.setLength(0);
+        quoted = true;
+      } else if (ch == ',' || ch == '\n') {
+        cols.add(cell.toString().trim());
+        cell.setLength(0);
+        if (ch == '\n') {
+          if (cols.stream().anyMatch(c -> !c.isEmpty())) rows.add(new CsvRow(rowLine, cols));
+          cols = new ArrayList<>();
+          rowLine = line;
+        }
+      } else {
+        cell.append(ch);
+      }
     }
+    require(!quoted, "BAD_REQUEST", "Dòng " + rowLine + ": thiếu dấu ngoặc kép đóng.");
+    return rows;
+  }
+
+  /** type,content,lựa chọn…,correct,timeSec,points,explanation: bốn cột cuối cố định, số lựa chọn thay đổi. */
+  private static QuestionInput csvQuestion(List<String> cols, int headerCols) {
+    require(cols.size() >= 8, "BAD_REQUEST", "Thiếu cột dữ liệu.");
+    require(headerCols == 0 || cols.size() <= headerCols, "BAD_REQUEST",
+        "Nhiều cột hơn dòng tiêu đề; nội dung có dấu phẩy phải đặt trong ngoặc kép.");
+    String rawType = cols.get(0).toUpperCase(Locale.ROOT);
+    String type = QUESTION_TYPES.contains(rawType) ? rawType : "SINGLE";
+    // Câu đúng/sai luôn có 2 lựa chọn, nên dòng được bảng tính đệm thêm ô trống ở cuối vẫn đọc được.
+    int correctIdx = "TRUE_FALSE".equals(type) && !cols.get(4).isEmpty() ? 4 : cols.size() - 4;
+
+    int choiceEnd = correctIdx;
+    while (choiceEnd > 2 && cols.get(choiceEnd - 1).isEmpty()) choiceEnd--;
+    int choiceCount = choiceEnd - 2;
+
+    Set<Integer> correct = new HashSet<>();
+    for (String part : cols.get(correctIdx).split("\\|", -1)) {
+      Integer n = csvInt(part.trim(), "Cột đáp án đúng");
+      require(n != null && n >= 1 && n <= choiceCount, "BAD_REQUEST",
+          "Cột đáp án đúng phải là số từ 1 đến " + choiceCount + ".");
+      correct.add(n);
+    }
+    List<ChoiceInput> choices = new ArrayList<>();
+    for (int i = 2; i < choiceEnd; i++) {
+      choices.add(new ChoiceInput(cols.get(i), correct.contains(i - 1)));
+    }
+    Integer timeSec = csvInt(cols.get(correctIdx + 1), "Cột thời gian");
+    require(timeSec == null || (timeSec >= 5 && timeSec <= 300), "BAD_REQUEST", "Thời gian mỗi câu từ 5 đến 300 giây.");
+    Integer points = csvInt(cols.get(correctIdx + 2), "Cột điểm");
+    return validateQuestion(new QuestionInput(type, cols.get(1), null,
+        timeSec == null ? null : timeSec * 1000, points, cols.get(correctIdx + 3), choices));
+  }
+
+  private static Integer csvInt(String raw, String label) {
+    if (raw.isEmpty()) return null;
+    require(raw.matches("[0-9]{1,6}"), "BAD_REQUEST", label + " phải là số nguyên hợp lệ.");
+    return Integer.parseInt(raw);
   }
 
   private void requireOwnedSet(long userId, long setId) {

@@ -121,7 +121,7 @@ export default function QuizSetsPage() {
                       <Link className="btn btn-sm btn-quiet" to={`/quiz-sets/${s.id}/stats`}>
                         Thống kê
                       </Link>
-                      <button className="btn btn-sm btn-danger-quiet" onClick={() => setToDelete(s)}>
+                      <button className="btn btn-sm btn-danger-quiet" onClick={() => { remove.reset(); setToDelete(s); }}>
                         Xóa
                       </button>
                     </>
@@ -153,6 +153,7 @@ export default function QuizSetsPage() {
             </>
           }
         >
+          <ErrorBox error={remove.error} />
           <p>Bộ đề bị xóa mềm. Lịch sử các trận đã chơi vẫn giữ nguyên vì trận chạy trên bản chụp của bộ đề.</p>
         </Modal>
       )}

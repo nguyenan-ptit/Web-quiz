@@ -26,6 +26,13 @@ public class GameHistoryController {
     return history.getDetail(auth.fromHeader(header), id);
   }
 
+  @GetMapping("/api/games/{id}/my-result")
+  Object myResult(
+      @RequestHeader(value = "Authorization", required = false) String header,
+      @PathVariable String id) {
+    return history.getMyResult(auth.fromHeader(header), id);
+  }
+
   @GetMapping("/api/leaderboard")
   Object leaderboard(@RequestHeader(value = "Authorization", required = false) String header) {
     auth.fromHeader(header);
