@@ -1,11 +1,13 @@
 export type User = { userId: number; displayName: string; isGuest: boolean };
 export type Member = User & { online: boolean };
-export type Room = { roomId: string; roomCode: string; title: string; status: string; visibility: string; hasPassword: boolean; hostUserId: number; maxPlayers: number; memberCount: number; members: Member[]; roomVersion: number };
+export type Room = { roomId: string; roomCode: string; title: string; status: string; visibility: string; hasPassword: boolean; hostUserId: number; maxPlayers: number; memberCount: number; members: Member[]; roomVersion: number; quizSetId: number | null; questionTimeMs: number };
 export type Event = { type: string; requestId: string | null; serverTime: number; payload: any };
 export type State = { user: User | null; room: Room | null; status: 'idle'|'connecting'|'connected'|'reconnecting'|'expired'|'replaced'; message: string; pending: boolean };
 type Pending = { frame: string; resolve: () => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> };
 export class RoomConnection {
-  constructor(private log: (dir: 'in' | 'out', type: string, body: unknown) => void = () => {}) {}
+  constructor(
+      private log: (dir: 'in' | 'out', type: string, body: unknown) => void = () => {},
+      private onEvent: (event: Event) => void = () => {}) {}
   private write(ws: WebSocket, frame: string) {
     const message = JSON.parse(frame); this.log('out', message.type, message); ws.send(frame);
   }
@@ -48,6 +50,7 @@ export class RoomConnection {
       if(this.socket!==ws || this.stopped) return;
       let e: Event; try { e=JSON.parse(data); } catch { return; }
       this.log('in', e.type, e);
+      this.onEvent(e);
       if(e.type==='AUTH_OK') {
         authed=true; this.retry=0; this.update({user:e.payload,room:null,status:'connected'});
         this.heartbeat=setInterval(()=>{if(ws.readyState===WebSocket.OPEN) this.write(ws,JSON.stringify({type:'PING',requestId:crypto.randomUUID(),payload:{}}));},10000);

@@ -7,6 +7,7 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
+import jdk.dynalink.linker.ConversionComparator;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
@@ -29,6 +30,7 @@ public class RoomSocket extends TextWebSocketHandler {
  }
  record Grace(String connectionId,long deadline) {}
  final AuthService auth; final RoomService rooms; final ObjectMapper json; final Clock clock;
+ final GameService games;
  final ConcurrentMap<String,Connection> connections=new ConcurrentHashMap<>();
  final ConcurrentMap<Long,Connection> controllers=new ConcurrentHashMap<>();
  final ConcurrentMap<Long,Grace> grace=new ConcurrentHashMap<>();
@@ -39,7 +41,9 @@ public class RoomSocket extends TextWebSocketHandler {
  final KeyedLocks roomLocks=new KeyedLocks(); final AtomicLong version=new AtomicLong();
  static Object[] locks() { Object[] a=new Object[1024]; Arrays.setAll(a,i->new Object()); return a; }
  Object userLock(long user) { return userLocks[Math.floorMod(Long.hashCode(user),userLocks.length)]; }
- RoomSocket(AuthService auth,RoomService rooms,ObjectMapper json,Clock clock) { this.auth=auth;this.rooms=rooms;this.json=json;this.clock=clock; }
+ RoomSocket(AuthService auth, RoomService rooms, ObjectMapper json, Clock clock, GameService games) { this.auth=auth;this.rooms=rooms;this.json=json;this.clock=clock;
+     this.games = games;
+ }
  long now() { return clock.millis(); }
  boolean online(long u) { var c=controllers.get(u); return c!=null && c.socket.isOpen(); }
  Reply reply(String type,String request,Object payload) { return new Reply(type,request,now(),payload); }
@@ -56,6 +60,7 @@ public class RoomSocket extends TextWebSocketHandler {
   connections.put(s.getId(),new Connection(s,now()));
  }
  @Override protected void handleTextMessage(WebSocketSession s,TextMessage message) {
+  long receiveAt = now();
   Connection c=connections.get(s.getId()); if(c==null) return;
   String request=null;
   try {
@@ -86,12 +91,18 @@ public class RoomSocket extends TextWebSocketHandler {
       require(old.fingerprint().equals(fingerprint),"BAD_REQUEST","requestId đã được dùng với nội dung khác.");
       send(c,old.reply()); return;
      }
+     List<Runnable> afterResponse = new ArrayList<>();
      Reply response;
-     try { response=command(c,request,type,p); }
+     try { response=command(c,request,type,p, receiveAt, afterResponse); }
      catch(Problem e) { response=error(request,e); }
      catch(org.springframework.dao.DataIntegrityViolationException e) { response=error(request,new Problem("BAD_REQUEST","Dữ liệu vừa thay đổi. Vui lòng kiểm tra phòng và thử lại.")); }
      history.put(request,new Cached(fingerprint,response));
      send(c,response);
+     if(!response.type.equals("ERROR")){
+      for(Runnable event : afterResponse){
+       event.run();
+      }
+     }
     }
    }
   } catch(Problem e) {
@@ -128,7 +139,7 @@ public class RoomSocket extends TextWebSocketHandler {
    if(room==null) replace.run(); else try(var lease=roomLocks.acquire(room)) { replace.run(); }
   }
  }
- Reply command(Connection c,String request,String type,JsonNode p) {
+ Reply command(Connection c,String request,String type,JsonNode p, long receivedAt, List<Runnable> afterResponse) {
   long user=c.identity.userId();
   if(type.equals("CREATE_ROOM")) {
    String id=rooms.create(c.identity,p);
@@ -146,6 +157,38 @@ public class RoomSocket extends TextWebSocketHandler {
     var change=rooms.leave(user,room,this::online); grace.remove(user); publish(change,user);
     return reply("ROOM_LEFT",request,Map.of("reason","Bạn đã rời phòng.","roomId",room));
    }
+   if(type.equals("UPDATE_ROOM_CONFIG")){
+    JsonNode quizSetNode = p.get("quizSetId");
+    require(quizSetNode != null && quizSetNode.isIntegralNumber() && quizSetNode.canConvertToLong() && quizSetNode.longValue() > 0, "BAD_REQUEST", "ID bộ đề phải là số nguyên dương. ");
+    long quizSetId = quizSetNode.longValue();
+    JsonNode questionTimeNode = p.get("questionTimeMs");
+    require(questionTimeNode != null && questionTimeNode.isIntegralNumber() && questionTimeNode.canConvertToInt() && questionTimeNode.longValue() >= 5000 && questionTimeNode.longValue() <= 300000, "BAD_REQUEST", "Thời gian mỗi câu phải là số nguyên tính bằng mili giây." );
+    int questionTimeMs = questionTimeNode.intValue();
+    rooms.updateConfig(user, room, quizSetId, questionTimeMs);
+    var snapshot = rooms.snapshot(room, version.incrementAndGet(), this::online);
+    broadcast(snapshot, user);
+    return reply("ROOM_STATE", request, snapshot);
+   }
+   if(type.equals("START_GAME")){
+    var startResult = games.startGame(room, user);
+    var snapshot = rooms.snapshot(room, version.incrementAndGet(), this::online);
+    broadcast(snapshot, user);
+    Reply startedEvent = reply("GAME_STARTED", null, startResult.gameStarted());
+    String gameId = startResult.gameStarted().gameId();
+    List<GameService.LeaderboardEntry> entries = games.leaderboardEntries(gameId);
+    Reply leaderboardEvent = reply("LEADERBOARD_UPDATED", null, Map.of("entries", entries));
+    for(var member : snapshot.members()){
+     toUser(member.userId(), startedEvent);
+     toUser(member.userId(), leaderboardEvent);
+    }
+    for(var entry : startResult.firstQuestions().entrySet()){
+     long recipientUserId = entry.getKey();
+     var question = entry.getValue();
+     Reply questionEvent = reply("QUESTION_STARTED", null, Map.of("question", question));
+     toUser(recipientUserId, questionEvent);
+    }
+    return reply("ROOM_STATE", request, snapshot);
+   }
    if(type.equals("SUBMIT_ANSWER")){
      String roundId = RoomService.text(p, "roundId", 36, false);
      JsonNode choices = p.get("choiceIds");
@@ -155,6 +198,28 @@ public class RoomSocket extends TextWebSocketHandler {
       require(choice.isIntegralNumber() && choice.canConvertToLong() && choice.longValue() > 0, "BAD_REQUEST", "Đáp án lỗi. ");
       choiceIds.add(choice.longValue());
      }
+     var submission = games.submitAnswer(roundId, user, choiceIds, receivedAt);
+    GameService.QuestionView nextQuestion = submission.nextQuestion();
+    if(nextQuestion != null){
+     Reply questionEvent = reply("QUESTION_STARTED", null, Map.of("question", nextQuestion));
+     afterResponse.add(() -> send(c, questionEvent));
+    }
+    if(submission.playerFinished()){
+     GameService.PlayerFinishedPayload finishedPayload = games.playerFinishedPayload(submission.roundId());
+     Reply finishedEvent = reply("PLAYER_FINISHED", null, finishedPayload);
+     afterResponse.add(() -> send(c, finishedEvent));
+    }
+    if (submission.gameFinished()) {
+     afterResponse.add(prepareGameFinished(room, submission.roundId()));
+    }
+    else {
+     afterResponse.add(() -> sendLeaderboard(room, submission.roundId()));
+    }
+     if(submission.result().equals("TIMEOUT")){
+      return reply("QUESTION_TIMED_OUT", request, Map.of("roundId", submission.roundId(), "score", submission.score(), "totalScore", submission.totalScore()));
+     }
+
+     return reply("ANSWER_RECORDED", request, Map.of("roundId", submission.roundId() ,"result", submission.result(), "score", submission.score(), "totalScore", submission.totalScore(), "bonus", submission.bonus(), "streak", submission.streak()));
    }
    require(Set.of("TRANSFER_HOST","KICK_MEMBER").contains(type),"BAD_REQUEST","Loại thông điệp không được hỗ trợ.");
    var change=rooms.manage(user,room,type,RoomService.target(p),this::online);
@@ -168,6 +233,29 @@ public class RoomSocket extends TextWebSocketHandler {
  void broadcast(RoomService.Snapshot snapshot,Long except) {
   Reply event=reply("ROOM_UPDATED",null,snapshot);
   for(var m:snapshot.members()) if(except==null || m.userId()!=except) toUser(m.userId(),event);
+ }
+ private void sendLeaderboard(String roomId, String roundId) {
+  String gameId = games.gameIdForRound(roundId);
+  List<GameService.LeaderboardEntry> entries = games.leaderboardEntries(gameId);
+  Reply leaderboardEvent = reply("LEADERBOARD_UPDATED", null, Map.of("entries", entries));
+
+  RoomService.Snapshot snapshot =
+          rooms.snapshot(roomId, version.incrementAndGet(), this::online);
+
+  for (RoomService.Member member : snapshot.members()) {
+   toUser(member.userId(), leaderboardEvent);
+  }
+ }
+ private Runnable prepareGameFinished(String roomId, String roundId){
+  GameService.GameFinishedPayload payload = games.gameStartedPayload(roundId);
+  Reply finishedEvent = reply("GAME_FINISHED", null, payload);
+  RoomService.Snapshot snapshot = rooms.snapshot(roomId, version.incrementAndGet(), this::online);
+  return () -> {
+   for(RoomService.Member member : snapshot.members()){
+    toUser(member.userId(),finishedEvent);
+   }
+   broadcast(snapshot, null);
+  };
  }
  void publish(RoomService.Change change,Long left) {
   if(change.closed()) {
@@ -220,6 +308,40 @@ public class RoomSocket extends TextWebSocketHandler {
    lastHistoryCleanup=now();
    var valid=new HashSet<>(auth.db.queryForList("SELECT s.id FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.revoked_at IS NULL AND s.expires_at>? AND u.status='ACTIVE'",String.class,java.sql.Timestamp.from(clock.instant())));
    histories.keySet().removeIf(k->!valid.contains(k));
+  }
+ }
+ @Scheduled(fixedDelay = 1000)
+ public void sweepExpiredRounds(){
+  List<GameService.ExpiredRound> expiredRounds = games.findExpiredRounds();
+  for(var expiredRound : expiredRounds){
+   try(var lease = roomLocks.acquire(expiredRound.roomId())){
+    Connection recipiect = controllers.get(expiredRound.userId());
+    boolean canOpenNext = recipiect != null && recipiect.socket.isOpen();
+    GameService.SubmitResult outcome = games.timeoutRound(expiredRound.roundId(), canOpenNext);
+    if(outcome == null) continue;;
+    Reply timeoutEvent = reply("QUESTION_TIMED_OUT", null, Map.of(
+            "roundId", outcome.roundId(),
+            "score", outcome.score(),
+            "totalScore", outcome.totalScore()
+    ));
+    send(recipiect,  timeoutEvent);
+    if(outcome.playerFinished()){
+        GameService.PlayerFinishedPayload finishedPayload = games.playerFinishedPayload(outcome.roundId());
+        Reply finishedEvent = reply("PLAYER_FINISHED", null, finishedPayload);
+        send(recipiect, finishedEvent);
+    }
+    if (outcome.gameFinished()) {
+     prepareGameFinished(expiredRound.roomId(), outcome.roundId()).run();
+    }
+    else {
+     sendLeaderboard(expiredRound.roomId(), outcome.roundId());
+    }
+    if(outcome.nextQuestion() != null){
+        Reply questionEvent = reply("QUESTION_STARTED", null, Map.of("question", outcome.nextQuestion()));
+        send(recipiect, questionEvent);
+    }
+
+   }
   }
  }
  @Override protected void handleBinaryMessage(WebSocketSession s,BinaryMessage m) { var c=connections.get(s.getId()); if(c!=null) close(c,1003); }

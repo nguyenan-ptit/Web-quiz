@@ -38,7 +38,23 @@ export default function PlayPage() {
       </div>
     );
   }
-
+  if (game.standings !== null) {
+    return (
+        <div className="page narrow">
+          <h1>Kết quả trận</h1>
+          <Leaderboard
+              entries={game.standings}
+              meId={me.id}
+              total={game.questionCount}
+          />
+          {room?.status === 'WAITING' && (
+              <Link className="btn btn-primary" to={`/rooms/${room.roomCode}`}>
+                Về phòng chờ
+              </Link>
+          )}
+        </div>
+    );
+  }
   const leave = () => {
     quizSocket.leaveRoom();
     navigate('/lobby');

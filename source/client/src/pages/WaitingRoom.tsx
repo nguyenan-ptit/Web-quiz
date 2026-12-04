@@ -5,7 +5,76 @@ import { Icon } from '../components/icons';
 import { quizSocket } from '../lib/socket';
 import { useAuth } from '../store/auth';
 import { notify, useLive } from '../store/live';
-import type { RoomMember } from '../types';
+import type { RoomMember,Room } from '../types';
+
+function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
+  const [seconds, setSeconds] = useState(String(room.questionTimeMs / 1000));
+  const [selectQuizSetId, setSelectedQuizSetId] = useState(
+      String(room.quizSetId ?? '')
+  );
+  const quizSets = [
+    { id: 1, title: 'Quiz thử nghiệm' },
+  ];
+  function handleSave(event: FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const quizSetId = Number(selectQuizSetId);
+    if(!Number.isSafeInteger(quizSetId) || quizSetId <= 0) return;
+    const questionTimeMs = Number(seconds) * 1000;
+    if(!Number.isInteger(questionTimeMs) || questionTimeMs < 5000 || questionTimeMs > 300000 ){
+      return;
+    }
+    quizSocket.send({
+      type: 'UPDATE_ROOM_CONFIG',
+      payload:  {quizSetId, questionTimeMs},
+    });
+  }
+  return (
+      <section className="panel">
+        <h2 className="panel-title">Cấu hình trận</h2>
+        <form className="form" onSubmit={handleSave}>
+            <label className="field\">
+              <span className = "field-label">Bộ đề</span>
+
+              <select
+                value = {selectQuizSetId}
+                onChange={ (event) => setSelectedQuizSetId((event.target.value))}
+              >
+                <option value ="">Chọn bộ đề</option>
+                {quizSets.map((set) => (
+                    <option key={set.id} value={String(set.id)}>
+                      {set.title}
+                    </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Thời gian mỗi câu (giây)
+              <input
+                type="number"
+                min={5}
+                max={300}
+                required
+                value={seconds}
+                onChange={(event) => setSeconds(event.target.value)}
+              />
+            </label>
+            <button className="btn btn-primary" type="submit" disabled={selectQuizSetId === '' }>
+              Lưu cấu hình
+            </button>
+        </form>
+        <div className="start-bar">
+          <button
+              type="button"
+              className="btn btn-primary btn-lg"
+              disabled={disabled || room.quizSetId === null}
+              onClick={() => quizSocket.send({ type: 'START_GAME' })}
+          >
+            Bắt đầu trận <Icon name="arrowRight" />
+          </button>
+        </div>
+      </section>
+  );
+}
 
 export default function WaitingRoom() {
   const { code = '' } = useParams();
@@ -71,6 +140,9 @@ export default function WaitingRoom() {
         {roomError && <p className="field-error waiting-error" role="alert">{roomError}</p>}
       </section>
       <aside className="lobby-side">
+        {isHost && room.status === 'WAITING' && (
+            <RoomConfigForm room={room} disabled={disabled} />
+        )}
         <section className="panel join-panel"><h2 className="panel-title">Mời bạn bè</h2><p className="note">Gửi mã 6 ký tự này cho người bạn muốn mời.</p><div className="invite-code mono">{room.roomCode}</div><button className="btn btn-primary btn-block" onClick={() => void copy()}><Icon name="copy" /> Sao chép mã phòng</button></section>
         <section className="panel panel-quiet"><h2 className="panel-title">Thông tin phòng</h2><dl className="rules"><dt>Chủ phòng</dt><dd>{room.members.find((m) => m.userId === room.hostUserId)?.displayName}</dd><dt>Quyền của bạn</dt><dd>{isHost ? 'Quản lý thành viên, chuyển quyền và rời phòng.' : 'Thành viên phòng chờ.'}</dd><dt>Khi chủ phòng rời</dt><dd>Quyền được chuyển cho tài khoản thành viên đang trực tuyến. Phòng đóng nếu không có người phù hợp.</dd></dl></section>
       </aside>
