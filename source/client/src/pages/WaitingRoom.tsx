@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Avatar, Modal, PageHeader, Spinner } from '../components/ui';
+import { QrCode } from '../components/QrCode';
+import { Chat } from '../components/Chat';
+import { quizSetApi } from '../lib/quiz-api';
 import { Icon } from '../components/icons';
 import { quizSocket } from '../lib/socket';
 import { useAuth } from '../store/auth';
 import { notify, useLive } from '../store/live';
+import { loadRoomName, saveRoomName } from '../lib/room-name';
 import type { RoomMember,Room } from '../types';
 
 function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
@@ -12,9 +17,8 @@ function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
   const [selectQuizSetId, setSelectedQuizSetId] = useState(
       String(room.quizSetId ?? '')
   );
-  const quizSets = [
-    { id: 1, title: 'Quiz thử nghiệm' },
-  ];
+  // Bộ đề được chọn: của mình hoặc công khai, có ít nhất 1 câu (BR08).
+  const { data: quizSets = [], isLoading: loadingSets } = useQuery({ queryKey: ['quiz-sets', 'selectable'], queryFn: quizSetApi.selectable });
   function handleSave(event: FormEvent<HTMLFormElement>){
     event.preventDefault();
     const quizSetId = Number(selectQuizSetId);
@@ -32,23 +36,23 @@ function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
       <section className="panel">
         <h2 className="panel-title">Cấu hình trận</h2>
         <form className="form" onSubmit={handleSave}>
-            <label className="field\">
+            <label className="field">
               <span className = "field-label">Bộ đề</span>
 
               <select
                 value = {selectQuizSetId}
                 onChange={ (event) => setSelectedQuizSetId((event.target.value))}
               >
-                <option value ="">Chọn bộ đề</option>
+                <option value ="">{loadingSets ? 'Đang tải bộ đề…' : quizSets.length ? 'Chọn bộ đề' : 'Chưa có bộ đề nào có câu hỏi'}</option>
                 {quizSets.map((set) => (
                     <option key={set.id} value={String(set.id)}>
-                      {set.title}
+                      {set.title} · {set.questionCount} câu{set.visibility === 'PRIVATE' ? ' (riêng tư)' : ` · ${set.ownerName}`}
                     </option>
                 ))}
               </select>
             </label>
-            <label>
-              Thời gian mỗi câu (giây)
+            <label className="field">
+              <span className="field-label">Thời gian mỗi câu (giây)</span>
               <input
                 type="number"
                 min={5}
@@ -76,13 +80,36 @@ function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
   );
 }
 
+/** Mời bạn: mã 6 ký tự, liên kết và mã QR mở thẳng trang vào phòng. */
+function InvitePanel({ roomCode, onCopy }: { roomCode: string; onCopy: () => void }) {
+  const url = `${window.location.origin}/rooms/${roomCode}`;
+  const localOnly = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(url); notify('Đã sao chép liên kết vào phòng.', 'success'); }
+    catch { notify('Không thể sao chép. Hãy chọn liên kết để sao chép thủ công.', 'warn'); }
+  };
+  return (
+    <section className="panel join-panel invite-panel">
+      <h2 className="panel-title">Mời bạn bè</h2>
+      <p className="note">Quét mã QR bằng camera điện thoại, hoặc gửi mã 6 ký tự.</p>
+      <div className="invite-qr"><QrCode value={url} label={`Mã QR vào phòng ${roomCode}`} /></div>
+      {localOnly && <p className="field-hint">Trang đang mở bằng localhost nên điện thoại không truy cập được. Hãy mở trang bằng địa chỉ IP mạng LAN của máy này để mã QR dùng được.</p>}
+      <div className="invite-code mono">{roomCode}</div>
+      <div className="invite-actions">
+        <button className="btn btn-primary" onClick={onCopy}><Icon name="copy" /> Sao chép mã</button>
+        <button className="btn" onClick={() => void copyLink()}><Icon name="link" /> Sao chép liên kết</button>
+      </div>
+    </section>
+  );
+}
+
 export default function WaitingRoom() {
   const { code = '' } = useParams();
   const targetCode = code.toUpperCase();
-  const { room, status, pending, roomError } = useLive();
+  const { room, status, pending, roomError, messages } = useLive();
   const user = useAuth((s) => s.user)!;
   const [password, setPassword] = useState('');
-  const [name, setName] = useState(() => localStorage.getItem('quiz.name') || user.displayName);
+  const [name, setName] = useState(() => loadRoomName(user));
   const [confirm, setConfirm] = useState<{ kind: 'kick' | 'host'; member: RoomMember } | null>(null);
   const tried = useRef('');
   const disabled = pending || status !== 'OPEN';
@@ -98,7 +125,7 @@ export default function WaitingRoom() {
   const retry = (e: FormEvent) => {
     e.preventDefault();
     if (disabled || !name.trim()) return;
-    localStorage.setItem('quiz.name', name.trim());
+    saveRoomName(user.id, name);
     void quizSocket.joinRoom(targetCode, password || undefined, name.trim());
   };
   if (!room || room.roomCode !== targetCode) return <div className="page narrow"><section className="panel join-panel">
@@ -107,7 +134,7 @@ export default function WaitingRoom() {
       {disabled && <Spinner label={pending ? 'Đang vào phòng…' : 'Đang kết nối máy chủ…'} />}
       <form className="form" onSubmit={retry}>
         <label className="field"><span className="field-label">Tên trong phòng</span><input name="displayName" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required autoComplete="nickname" /></label>
-        <label className="field"><span className="field-label">Mật khẩu phòng (nếu có)</span><input name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} autoComplete="off" /></label>
+        <label className="field"><span className="field-label">Mật khẩu phòng (nếu có)</span><input name="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} autoComplete="new-password" /></label>
         {roomError && <p className="field-error" role="alert">{roomError}</p>}
         <button className="btn btn-primary" disabled={disabled || !name.trim()}>Vào phòng</button>
       </form>
@@ -123,6 +150,7 @@ export default function WaitingRoom() {
     <PageHeader kicker={`Phòng chờ · ${room.visibility === 'PRIVATE' ? 'Riêng tư' : 'Công khai'}${room.hasPassword ? ' · Có mật khẩu' : ''}`} title={room.title} sub="Chia sẻ mã phòng để mời bạn bè cùng tham gia."
       actions={<><button className="code-stamp" onClick={() => void copy()} aria-label={`Sao chép mã phòng ${room.roomCode}`}><span className="code-stamp-label">Mã phòng</span><span className="code-stamp-value mono">{room.roomCode}</span><Icon name="copy" /></button><button className="btn btn-quiet" disabled={disabled} onClick={() => void quizSocket.leaveRoom()}>Rời phòng</button></>} />
     <div className="waiting-grid">
+      <div className="waiting-main">
       <section className="panel" aria-labelledby="members-title">
         <div className="panel-head"><h2 id="members-title" className="panel-title">Người chơi <span className="num muted">{room.members.length}/{room.maxPlayers}</span></h2><span className="muted small">{room.members.filter((m) => m.online).length} trực tuyến</span></div>
         <ul className="member-list">{room.members.map((member) => <li key={member.userId} className={`member ${member.userId === user.id ? 'is-me' : ''}`}>
@@ -139,11 +167,23 @@ export default function WaitingRoom() {
         <p className="seats-left">{room.members.length < room.maxPlayers ? `Còn ${room.maxPlayers - room.members.length} chỗ trống` : 'Phòng đã đủ người'}</p>
         {roomError && <p className="field-error waiting-error" role="alert">{roomError}</p>}
       </section>
+      <section className="panel chat-panel" aria-labelledby="chat-title">
+        <div className="panel-head"><h2 id="chat-title" className="panel-title">Trò chuyện</h2><span className="muted small">Tối đa 5 tin mỗi 10 giây</span></div>
+        <Chat
+          messages={messages}
+          meId={user.id}
+          disabled={room.status !== 'WAITING' || status !== 'OPEN'}
+          disabledHint={status !== 'OPEN' ? 'Đang kết nối lại…' : 'Chat tạm khóa khi đang chơi'}
+          busy={pending}
+          onSend={(content) => quizSocket.sendChat(content)}
+        />
+      </section>
+      </div>
       <aside className="lobby-side">
         {isHost && room.status === 'WAITING' && (
             <RoomConfigForm room={room} disabled={disabled} />
         )}
-        <section className="panel join-panel"><h2 className="panel-title">Mời bạn bè</h2><p className="note">Gửi mã 6 ký tự này cho người bạn muốn mời.</p><div className="invite-code mono">{room.roomCode}</div><button className="btn btn-primary btn-block" onClick={() => void copy()}><Icon name="copy" /> Sao chép mã phòng</button></section>
+        <InvitePanel roomCode={room.roomCode} onCopy={() => void copy()} />
         <section className="panel panel-quiet"><h2 className="panel-title">Thông tin phòng</h2><dl className="rules"><dt>Chủ phòng</dt><dd>{room.members.find((m) => m.userId === room.hostUserId)?.displayName}</dd><dt>Quyền của bạn</dt><dd>{isHost ? 'Quản lý thành viên, chuyển quyền và rời phòng.' : 'Thành viên phòng chờ.'}</dd><dt>Khi chủ phòng rời</dt><dd>Quyền được chuyển cho tài khoản thành viên đang trực tuyến. Phòng đóng nếu không có người phù hợp.</dd></dl></section>
       </aside>
     </div>

@@ -12,8 +12,8 @@ import ResultPage from './pages/ResultPage';
 import QuizSetsPage from './pages/QuizSetsPage';
 import QuizEditorPage from './pages/QuizEditorPage';
 import QuizStatsPage from './pages/QuizStatsPage';
+import SharedQuizSetPage from './pages/SharedQuizSetPage';
 import HistoryPage from './pages/HistoryPage';
-import LeaderboardPage from './pages/LeaderboardPage';
 import ProfilePage from './pages/ProfilePage';
 import AdminPage from './pages/AdminPage';
 import { Empty } from './components/ui';
@@ -39,6 +39,12 @@ function Guard({ children, noGuest, admin }: { children: ReactNode; noGuest?: bo
   return <>{children}</>;
 }
 
+/** Đã đăng nhập: quay lại trang đang mở dở (vd. /rooms/MÃ khi quét QR), mặc định về sảnh. */
+function AfterLogin() {
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  return <Navigate to={from && from.startsWith('/') && !from.startsWith('//') ? from : '/lobby'} replace />;
+}
+
 export default function App() {
   const { ready, user, token, init } = useAuth();
 
@@ -57,17 +63,17 @@ export default function App() {
 
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/lobby" replace /> : <LoginPage />} />
+      <Route path="/login" element={user ? <AfterLogin /> : <LoginPage />} />
       <Route element={<Guard><Layout /></Guard>}>
         <Route index element={<Navigate to="/lobby" replace />} />
         <Route path="/lobby" element={<LobbyPage />} />
         <Route path="/rooms/:code" element={<RoomPage />} />
         <Route path="/play" element={<PlayPage />} />
         <Route path="/games/:id/result" element={<ResultPage />} />
-        <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/quiz-sets" element={<Guard noGuest><QuizSetsPage /></Guard>} />
         <Route path="/quiz-sets/:id/edit" element={<Guard noGuest><QuizEditorPage /></Guard>} />
         <Route path="/quiz-sets/:id/stats" element={<Guard noGuest><QuizStatsPage /></Guard>} />
+        <Route path="/shared/:code" element={<SharedQuizSetPage />} />
         <Route path="/history" element={<Guard noGuest><HistoryPage /></Guard>} />
         <Route path="/profile" element={<Guard noGuest><ProfilePage /></Guard>} />
         <Route path="/admin" element={<Guard admin><AdminPage /></Guard>} />

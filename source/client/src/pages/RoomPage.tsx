@@ -1,16 +1,17 @@
 import { mockEnabled } from '../lib/runtime';
 import WaitingRoom from './WaitingRoom';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { quizSetApi } from '../lib/quiz-api';
 import { quizSocket } from '../lib/socket';
-import { fmtTime, MODE_LABEL } from '../lib/format';
+import { MODE_LABEL } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { notify, useLive } from '../store/live';
 import type { Room, RoomConfig, RoomMember } from '../types';
 import { Avatar, Modal, PageHeader, Spinner, Toggle } from '../components/ui';
 import { Icon } from '../components/icons';
+import { Chat } from '../components/Chat';
 
 function MockRoomPage() {
   const { code = '' } = useParams();
@@ -47,7 +48,7 @@ function MockRoomPage() {
             <label className="field">
               <span className="field-label">Mật khẩu phòng (nếu phòng yêu cầu)</span>
               <div className="row gap-8">
-                <input type="password" name="room-password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="off" />
+                <input type="password" name="room-password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
                 <button className="btn">Thử lại</button>
               </div>
             </label>
@@ -145,11 +146,16 @@ function MockRoomPage() {
               Trò chuyện
             </h2>
           </div>
-          <Chat meId={me.id} disabled={room.status !== 'WAITING'} />
+          <RoomChat meId={me.id} disabled={room.status !== 'WAITING'} />
         </section>
       </div>
     </div>
   );
+}
+
+function RoomChat({ meId, disabled }: { meId: number; disabled: boolean }) {
+  const messages = useLive((s) => s.messages);
+  return <Chat messages={messages} meId={meId} disabled={disabled} onSend={(content) => quizSocket.sendChat(content)} />;
 }
 
 function MemberList({ room, meId, isHost }: { room: Room; meId: number; isHost: boolean }) {
@@ -333,71 +339,6 @@ function StartBar({ room, isHost }: { room: Room; isHost: boolean }) {
       <button className="btn btn-primary btn-lg" disabled={!!reason} onClick={() => quizSocket.send({ type: 'START_GAME' })}>
         Bắt đầu trận <Icon name="arrowRight" />
       </button>
-    </div>
-  );
-}
-
-function Chat({ meId, disabled }: { meId: number; disabled: boolean }) {
-  const messages = useLive((s) => s.messages);
-  const [text, setText] = useState('');
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages.length]);
-  const send = (e: FormEvent) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    quizSocket.send({ type: 'SEND_CHAT', payload: { content: text } });
-    setText('');
-  };
-  return (
-    <div className="chat">
-      <div className="chat-list" ref={listRef} role="log" aria-live="polite" aria-label="Tin nhắn trong phòng">
-        {messages.length === 0 && <div className="muted small chat-empty">Chưa có tin nhắn.</div>}
-        {messages.map((m, i) => {
-          if (m.userId === 0)
-            return (
-              <div key={m.id} className="chat-system">
-                {m.content}
-              </div>
-            );
-          const grouped = i > 0 && messages[i - 1].userId === m.userId;
-          return (
-            <div key={m.id} className={`chat-msg ${m.userId === meId ? 'mine' : ''} ${grouped ? 'grouped' : ''}`}>
-              {!grouped && (
-                <div className="chat-meta">
-                  <span className="chat-author">{m.userId === meId ? 'Bạn' : m.displayName}</span>
-                  <time className="chat-time" dateTime={m.sentAt}>
-                    {fmtTime(m.sentAt)}
-                  </time>
-                </div>
-              )}
-              <div className="chat-text">{m.content}</div>
-            </div>
-          );
-        })}
-      </div>
-      <form className="chat-form" onSubmit={send}>
-        <label className="sr-only" htmlFor="chat-input">
-          Tin nhắn
-        </label>
-        <input
-          id="chat-input"
-          name="chat"
-          value={text}
-          onChange={(e) => setText(e.target.value.slice(0, 300))}
-          placeholder={disabled ? 'Chat tạm khóa khi đang chơi' : 'Nhắn cho cả phòng…'}
-          disabled={disabled}
-          maxLength={300}
-          autoComplete="off"
-        />
-        <button className="btn btn-primary" disabled={disabled}>
-          Gửi
-        </button>
-      </form>
-      <div className="chat-count num" aria-hidden="true">
-        {text.length}/300
-      </div>
     </div>
   );
 }

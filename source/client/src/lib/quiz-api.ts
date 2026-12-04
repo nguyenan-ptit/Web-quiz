@@ -2,7 +2,7 @@ import {
   quizSetApi as mockQuizSetApi,
   type QuestionInput,
 } from '../mock/api';
-import type { Question, QuestionStat, QuizSet, QuizSetSummary, Visibility } from '../types';
+import type { Question, QuestionStat, QuizSet, QuizSetSummary, SharedQuizSet, Visibility } from '../types';
 import { apiFetch } from './http';
 import { mockEnabled } from './runtime';
 
@@ -21,6 +21,13 @@ export function validateQuestion(q: QuestionInput): string | null {
     return 'Thời gian mỗi câu từ 5 đến 300 giây';
   if (q.points < 10 || q.points > 1000) return 'Điểm tối đa từ 10 đến 1000';
   return null;
+}
+
+/** Lấy mã bộ đề từ chuỗi người dùng dán vào: mã trần hoặc cả liên kết …/shared/MÃ. */
+export function parseShareCode(input: string): string | null {
+  const last = input.trim().replace(/\/+$/, '').split('/').pop() ?? '';
+  const code = last.toUpperCase();
+  return /^[A-HJ-NP-Z2-9]{8}$/.test(code) ? code : null;
 }
 
 export const quizSetApi: typeof mockQuizSetApi = mockEnabled
@@ -48,6 +55,20 @@ export const quizSetApi: typeof mockQuizSetApi = mockEnabled
 
       copy: (id: number) =>
         apiFetch<QuizSetSummary>(`/api/quiz-sets/${id}/copy`, { method: 'POST' }),
+
+      enableShare: (id: number) =>
+        apiFetch<{ shareCode: string }>(`/api/quiz-sets/${id}/share`, { method: 'POST' }),
+
+      disableShare: async (id: number) => {
+        await apiFetch(`/api/quiz-sets/${id}/share`, { method: 'DELETE' });
+        return true;
+      },
+
+      getShared: (code: string) =>
+        apiFetch<SharedQuizSet>(`/api/shared/${encodeURIComponent(code)}`),
+
+      copyShared: (code: string) =>
+        apiFetch<QuizSetSummary>(`/api/shared/${encodeURIComponent(code)}/copy`, { method: 'POST' }),
 
       addQuestion: (setId: number, input: QuestionInput) =>
         apiFetch<Question>(`/api/quiz-sets/${setId}/questions`, { method: 'POST', body: input }),

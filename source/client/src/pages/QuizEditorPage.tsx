@@ -47,6 +47,7 @@ export default function QuizEditorPage() {
         <Icon name="arrowLeft" /> Bộ đề
       </Link>
       <MetaForm set={set} onSaved={refresh} />
+      <SharePanel set={set} onChanged={refresh} />
 
       <div className="section-head">
         <h2 className="section-title">
@@ -143,6 +144,66 @@ export default function QuizEditorPage() {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Mã/liên kết bí mật: ai đăng nhập và có mã thì xem trước và sao chép được, kể cả khi bộ đề riêng tư. */
+function SharePanel({ set, onChanged }: { set: QuizSet; onChanged: () => void }) {
+  const code = set.shareCode ?? null;
+  const url = code ? `${window.location.origin}/shared/${code}` : '';
+  const enable = useMutation({ mutationFn: () => quizSetApi.enableShare(set.id), onSuccess: onChanged });
+  const disable = useMutation({
+    mutationFn: () => quizSetApi.disableShare(set.id),
+    onSuccess: () => {
+      onChanged();
+      notify('Đã tắt liên kết chia sẻ. Liên kết cũ không còn dùng được.', 'success');
+    },
+  });
+  const copyText = async (text: string, what: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(`Đã sao chép ${what}`, 'success');
+    } catch {
+      notify('Không sao chép được, hãy chọn và sao chép thủ công.', 'error');
+    }
+  };
+  const busy = enable.isPending || disable.isPending;
+  return (
+    <section className="panel share-panel" aria-labelledby="share-title">
+      <div className="panel-head">
+        <h2 id="share-title" className="panel-title">
+          <Icon name="link" /> Chia sẻ bằng mã
+        </h2>
+        <Toggle
+          checked={!!code}
+          disabled={busy}
+          onChange={(on) => (on ? enable.mutate() : disable.mutate())}
+          label={code ? 'Đang bật' : 'Đang tắt'}
+        />
+      </div>
+      {code ? (
+        <div className="share-row">
+          <button type="button" className="code-stamp" onClick={() => copyText(code, 'mã bộ đề')} aria-label={`Sao chép mã bộ đề ${code}`}>
+            <span className="code-stamp-label">Mã bộ đề</span>
+            <span className="code-stamp-value mono">{code}</span>
+            <Icon name="copy" />
+          </button>
+          <label className="sr-only" htmlFor="share-url">
+            Liên kết chia sẻ
+          </label>
+          <input id="share-url" className="mono" value={url} readOnly onFocus={(e) => e.currentTarget.select()} spellCheck={false} />
+          <button type="button" className="btn btn-sm" onClick={() => copyText(url, 'liên kết')}>
+            <Icon name="link" /> Sao chép liên kết
+          </button>
+        </div>
+      ) : null}
+      <p className="muted small">
+        {set.visibility === 'PUBLIC'
+          ? 'Bộ đề đang công khai: ai cũng thấy trong thư viện. Liên kết giúp gửi thẳng tới bộ đề này.'
+          : 'Bộ đề riêng tư: chỉ người có mã hoặc liên kết mới xem được nội dung câu hỏi (không kèm đáp án) và sao chép về kho của họ. Người nhận nhập mã ở Bộ đề → Thư viện công khai.'}
+      </p>
+      <ErrorBox error={enable.error ?? disable.error} />
+    </section>
   );
 }
 

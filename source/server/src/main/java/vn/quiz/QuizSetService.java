@@ -1,5 +1,6 @@
 package vn.quiz;
 
+import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -35,6 +36,7 @@ public class QuizSetService {
       String title,
       String description,
       String visibility,
+      String shareCode,
       Long copiedFromId,
       String deletedAt,
       String createdAt,
@@ -72,6 +74,13 @@ public class QuizSetService {
 
   public record ImportResultDto(int added, List<String> errors) {}
 
+  public record ShareDto(String shareCode) {}
+
+  /** Câu hỏi xem trước qua liên kết chia sẻ: không kèm lựa chọn để không lộ đáp án. */
+  public record SharedQuestionDto(int position, String type, String content, int choiceCount) {}
+
+  public record SharedSetDto(QuizSetSummaryDto set, boolean mine, List<SharedQuestionDto> questions) {}
+
   public record SetInput(String title, String description, String visibility) {}
 
   public record ChoiceInput(String content, boolean isCorrect) {}
@@ -88,6 +97,7 @@ public class QuizSetService {
   private final JdbcTemplate db;
   private final TransactionTemplate tx;
   private final Clock clock;
+  private final SecureRandom random = new SecureRandom();
 
   QuizSetService(JdbcTemplate db, TransactionTemplate tx, Clock clock) {
     this.db = db;
@@ -281,12 +291,80 @@ public class QuizSetService {
   }
 
   public QuizSetSummaryDto copyPublic(AuthService.Identity actor, long sourceId) {
+    return copyFrom(actor, "id = ? AND visibility = 'PUBLIC'", sourceId, "Chỉ sao chép được bộ đề công khai.");
+  }
+
+  /** Bật chia sẻ bằng liên kết; gọi lại khi đã bật thì giữ nguyên liên kết cũ. */
+  public ShareDto enableShare(AuthService.Identity actor, long setId) {
+    requireAccount(actor);
+    return tx.execute(s -> {
+      requireOwnedSet(actor.userId(), setId);
+      String current = db.queryForObject("SELECT share_code FROM quiz_sets WHERE id = ?", String.class, setId);
+      if (current != null) return new ShareDto(current);
+      for (int attempt = 0; ; attempt++) {
+        String code = newShareCode();
+        try {
+          db.update("UPDATE quiz_sets SET share_code = ? WHERE id = ?", code, setId);
+          return new ShareDto(code);
+        } catch (org.springframework.dao.DuplicateKeyException clash) {
+          require(attempt < 4, "BAD_REQUEST", "Không tạo được mã chia sẻ, vui lòng thử lại.");
+        }
+      }
+    });
+  }
+
+  /** Tắt chia sẻ: liên kết cũ hết hiệu lực ngay; bật lại sẽ tạo liên kết mới. */
+  public void disableShare(AuthService.Identity actor, long setId) {
+    requireAccount(actor);
+    tx.executeWithoutResult(s -> {
+      requireOwnedSet(actor.userId(), setId);
+      db.update("UPDATE quiz_sets SET share_code = NULL WHERE id = ?", setId);
+    });
+  }
+
+  public SharedSetDto getShared(AuthService.Identity actor, String code) {
+    long setId = requireSharedSet(code);
+    QuizSetSummaryDto summary = querySummaries("s.id = ?", setId).get(0);
+    List<SharedQuestionDto> questions = loadQuestionsForSet(setId).stream()
+        .map(q -> new SharedQuestionDto(q.position(), q.type(), q.content(), q.choices().size()))
+        .toList();
+    return new SharedSetDto(summary, summary.ownerId() == actor.userId(), questions);
+  }
+
+  public QuizSetSummaryDto copyShared(AuthService.Identity actor, String code) {
+    return copyFrom(actor, "share_code = ?", normalizeShareCode(code), "Mã bộ đề không tồn tại hoặc đã bị tắt chia sẻ.");
+  }
+
+  private static final String SHARE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+  private String newShareCode() {
+    StringBuilder b = new StringBuilder(8);
+    for (int i = 0; i < 8; i++) b.append(SHARE_ALPHABET.charAt(random.nextInt(SHARE_ALPHABET.length())));
+    return b.toString();
+  }
+
+  /** Mã chia sẻ không phân biệt hoa thường; trả về dạng chuẩn (chữ hoa). */
+  static String normalizeShareCode(String raw) {
+    String code = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
+    require(code.matches("[A-HJ-NP-Z2-9]{8}"), "NOT_FOUND", "Mã bộ đề không tồn tại hoặc đã bị tắt chia sẻ.");
+    return code;
+  }
+
+  private long requireSharedSet(String raw) {
+    String code = normalizeShareCode(raw);
+    List<Long> ids = db.queryForList(
+        "SELECT id FROM quiz_sets WHERE share_code = ? AND deleted_at IS NULL", Long.class, code);
+    require(!ids.isEmpty(), "NOT_FOUND", "Mã bộ đề không tồn tại hoặc đã bị tắt chia sẻ.");
+    return ids.get(0);
+  }
+
+  private QuizSetSummaryDto copyFrom(AuthService.Identity actor, String where, Object key, String notFound) {
     requireAccount(actor);
     long newSetId = tx.execute(s -> {
       var rows = db.queryForList(
-          "SELECT id, title, description FROM quiz_sets WHERE id = ? AND deleted_at IS NULL AND visibility = 'PUBLIC'",
-          sourceId);
-      require(!rows.isEmpty(), "NOT_FOUND", "Chỉ sao chép được bộ đề công khai.");
+          "SELECT id, title, description FROM quiz_sets WHERE deleted_at IS NULL AND " + where, key);
+      require(!rows.isEmpty(), "NOT_FOUND", notFound);
+      long sourceId = ((Number) rows.get(0).get("id")).longValue();
       String srcTitle = (String) rows.get(0).get("title");
       String srcDesc = (String) rows.get(0).get("description");
       String newTitle = srcTitle + " (bản sao)";
@@ -593,7 +671,7 @@ public class QuizSetService {
 
   private QuizSetDto loadSetWithQuestions(long setId) {
     var row = db.queryForMap(
-        "SELECT id, owner_id, title, description, visibility, copied_from_id, deleted_at, created_at, updated_at FROM quiz_sets WHERE id = ?",
+        "SELECT id, owner_id, title, description, visibility, share_code, copied_from_id, deleted_at, created_at, updated_at FROM quiz_sets WHERE id = ?",
         setId);
     List<QuestionDto> questions = loadQuestionsForSet(setId);
     return new QuizSetDto(
@@ -602,6 +680,7 @@ public class QuizSetService {
         (String) row.get("title"),
         row.get("description") == null ? "" : (String) row.get("description"),
         (String) row.get("visibility"),
+        (String) row.get("share_code"),
         row.get("copied_from_id") == null ? null : ((Number) row.get("copied_from_id")).longValue(),
         iso(row.get("deleted_at")),
         iso(row.get("created_at")),

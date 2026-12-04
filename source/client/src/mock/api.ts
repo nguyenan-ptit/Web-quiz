@@ -6,7 +6,6 @@ import type {
   Choice,
   Game,
   GameHistoryItem,
-  GlobalLeaderboardEntry,
   Question,
   QuestionStat,
   QuestionType,
@@ -232,6 +231,37 @@ function toSummary(s: QuizSet): QuizSetSummary {
   };
 }
 
+function sharedSet(token: string): QuizSet {
+  const code = token.trim().toUpperCase();
+  const s = liveSets().find((x) => x.shareCode && x.shareCode === code);
+  if (!s) throw new ApiError('NOT_FOUND', 'Mã bộ đề không tồn tại hoặc đã bị tắt chia sẻ.');
+  return s;
+}
+
+/** Sao chép bộ đề về kho của u: luôn riêng tư, không mang theo liên kết chia sẻ. */
+function cloneSet(src: QuizSet, u: User): QuizSetSummary {
+  const newId = db.seq.quizSet++;
+  const s: QuizSet = {
+    ...structuredClone(src),
+    id: newId,
+    ownerId: u.id,
+    title: `${src.title} (bản sao)`,
+    visibility: 'PRIVATE',
+    shareCode: null,
+    copiedFromId: src.id,
+    createdAt: now(),
+    updatedAt: now(),
+  };
+  s.questions = s.questions.map((q) => ({
+    ...q,
+    id: db.seq.question++,
+    quizSetId: newId,
+    choices: q.choices.map((c) => ({ ...c, id: db.seq.choice++ })),
+  }));
+  db.quizSets.push(s);
+  return toSummary(s);
+}
+
 function ownedSet(id: number): QuizSet {
   const u = requireUser({ noGuest: true });
   const s = liveSets().find((x) => x.id === id);
@@ -352,25 +382,45 @@ export const quizSetApi = {
       const u = requireUser({ noGuest: true });
       const src = liveSets().find((s) => s.id === id && s.visibility === 'PUBLIC');
       if (!src) throw new ApiError('NOT_FOUND', 'Chỉ sao chép được bộ đề công khai');
-      const newId = db.seq.quizSet++;
-      const s: QuizSet = {
-        ...structuredClone(src),
-        id: newId,
-        ownerId: u.id,
-        title: `${src.title} (bản sao)`,
-        visibility: 'PRIVATE',
-        copiedFromId: src.id,
-        createdAt: now(),
-        updatedAt: now(),
+      return cloneSet(src, u);
+    });
+  },
+
+  /** POST /api/quiz-sets/{id}/share — giữ liên kết cũ nếu đã bật */
+  enableShare(id: number) {
+    return handle(() => {
+      const s = ownedSet(id);
+      s.shareCode ??= Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+      return { shareCode: s.shareCode };
+    });
+  },
+
+  /** DELETE /api/quiz-sets/{id}/share */
+  disableShare(id: number) {
+    return handle(() => {
+      ownedSet(id).shareCode = null;
+      return true;
+    });
+  },
+
+  /** GET /api/shared/{token} — xem trước, không có đáp án */
+  getShared(token: string) {
+    return handle(() => {
+      const u = requireUser();
+      const s = sharedSet(token);
+      return {
+        set: toSummary(s),
+        mine: s.ownerId === u.id,
+        questions: s.questions.map((q) => ({ position: q.position, type: q.type, content: q.content, choiceCount: q.choices.length })),
       };
-      s.questions = s.questions.map((q) => ({
-        ...q,
-        id: db.seq.question++,
-        quizSetId: newId,
-        choices: q.choices.map((c) => ({ ...c, id: db.seq.choice++ })),
-      }));
-      db.quizSets.push(s);
-      return toSummary(s);
+    });
+  },
+
+  /** POST /api/shared/{token}/copy */
+  copyShared(token: string) {
+    return handle(() => {
+      const u = requireUser({ noGuest: true });
+      return cloneSet(sharedSet(token), u);
     });
   },
 
@@ -585,42 +635,6 @@ export const gameApi = {
       if (!g.players.some((p) => p.userId === u.id) && g.startedBy !== u.id && u.role !== 'ADMIN')
         throw new ApiError('FORBIDDEN', 'Bạn không tham gia trận này');
       return g;
-    });
-  },
-};
-
-// ============================================================ Thống kê
-export const statsApi = {
-  /** GET /api/leaderboard */
-  leaderboard() {
-    return handle(() => {
-      requireUser();
-      const map = new Map<number, GlobalLeaderboardEntry & { answered: number; correct: number }>();
-      for (const g of db.games.filter((x) => x.status === 'FINISHED')) {
-        for (const p of g.players) {
-          const u = db.users.find((x) => x.id === p.userId);
-          if (!u || u.isGuest) continue;
-          const e = map.get(u.id) ?? {
-            userId: u.id,
-            displayName: u.displayName,
-            gamesPlayed: 0,
-            wins: 0,
-            totalScore: 0,
-            correctRate: 0,
-            answered: 0,
-            correct: 0,
-          };
-          e.gamesPlayed++;
-          if (p.finalRank === 1) e.wins++;
-          e.totalScore += p.totalScore;
-          e.answered += g.rounds.filter((r) => r.gamePlayerId === p.id).length;
-          e.correct += p.correctCount;
-          map.set(u.id, e);
-        }
-      }
-      return [...map.values()]
-        .map(({ answered, correct, ...e }) => ({ ...e, correctRate: answered ? correct / answered : 0 }))
-        .sort((a, b) => b.totalScore - a.totalScore);
     });
   },
 };

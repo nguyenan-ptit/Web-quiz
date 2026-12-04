@@ -39,21 +39,7 @@ export default function PlayPage() {
     );
   }
   if (game.standings !== null) {
-    return (
-        <div className="page narrow">
-          <h1>Kết quả trận</h1>
-          <Leaderboard
-              entries={game.standings}
-              meId={me.id}
-              total={game.questionCount}
-          />
-          {room?.status === 'WAITING' && (
-              <Link className="btn btn-primary" to={`/rooms/${room.roomCode}`}>
-                Về phòng chờ
-              </Link>
-          )}
-        </div>
-    );
+    return <FinalStandings game={game} standings={game.standings} meId={me.id} roomCode={room?.roomCode ?? null} />;
   }
   const leave = () => {
     quizSocket.leaveRoom();
@@ -122,6 +108,94 @@ export default function PlayPage() {
           <p>Bạn sẽ bị đánh dấu rời trận và không quay lại được. Điểm đã đạt vẫn được tính hạng.</p>
         </Modal>
       )}
+    </div>
+  );
+}
+
+const PLACE = ['Nhất', 'Nhì', 'Ba'];
+
+/** Bảng xếp hạng chung cuộc của trận: bục top 3, kết quả của bạn và toàn bộ người chơi. */
+function FinalStandings({ game, standings, meId, roomCode }: { game: GameView; standings: LeaderboardEntry[]; meId: number; roomCode: string | null }) {
+  const mine = standings.find((e) => e.userId === meId);
+  const podium = standings.filter((e) => e.rank <= 3).slice(0, 3);
+  // Thứ tự hiển thị bục: Nhì – Nhất – Ba
+  const order = [podium.find((e) => e.rank === 2), podium.find((e) => e.rank === 1), podium.find((e) => e.rank === 3)].filter(
+    (e): e is LeaderboardEntry => !!e,
+  );
+  return (
+    <div className="page narrow final-page">
+      <header className="final-head">
+        <div className="kicker">
+          {roomCode && <span translate="no">{roomCode} · </span>}Trận đã kết thúc · {standings.length} người chơi
+        </div>
+        <h1 className="play-title">{game.quizTitle}</h1>
+      </header>
+
+      {order.length > 0 && (
+        <ol className="podium" aria-label="Ba người dẫn đầu" style={{ gridTemplateColumns: `repeat(${order.length}, minmax(0, 180px))` }}>
+          {order.map((e) => (
+            <li key={e.userId} className={`podium-step podium-${e.rank} ${e.userId === meId ? 'is-me' : ''}`}>
+              <Avatar name={e.displayName} id={e.userId} size={e.rank === 1 ? 56 : 44} />
+              <div className="podium-name truncate">
+                {e.displayName}
+                {e.userId === meId && <span className="muted"> (bạn)</span>}
+              </div>
+              <div className="podium-score num">{e.totalScore}</div>
+              <div className="podium-block">
+                <span className="podium-place">{PLACE[e.rank - 1]}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {mine && (
+        <section className="panel final-mine" aria-label="Kết quả của bạn">
+          <div>
+            <div className="kicker">Hạng của bạn</div>
+            <div className="final-rank num">
+              {mine.rank}
+              <span className="muted">/{standings.length}</span>
+            </div>
+          </div>
+          <dl className="final-stats">
+            <div>
+              <dt>Điểm</dt>
+              <dd className="num">{mine.totalScore}</dd>
+            </div>
+            <div>
+              <dt>Đúng</dt>
+              <dd className="num">
+                {mine.correctCount}/{game.questionCount}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
+
+      <section className="panel" aria-labelledby="final-lb">
+        <div className="panel-head">
+          <h2 id="final-lb" className="panel-title">
+            Bảng xếp hạng chung cuộc
+          </h2>
+        </div>
+        <Leaderboard entries={standings} meId={meId} total={game.questionCount} />
+      </section>
+
+      <div className="final-actions">
+        {roomCode ? (
+          <Link className="btn btn-primary" to={`/rooms/${roomCode}`}>
+            Về phòng chờ
+          </Link>
+        ) : (
+          <Link className="btn btn-primary" to="/lobby">
+            Về sảnh
+          </Link>
+        )}
+        <Link className="btn" to={`/games/${game.gameId}/result`}>
+          Xem lại từng câu
+        </Link>
+      </div>
     </div>
   );
 }

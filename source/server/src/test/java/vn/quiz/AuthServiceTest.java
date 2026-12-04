@@ -64,4 +64,37 @@ class AuthServiceTest {
     fails("BAD_REQUEST", () -> auth.login("huy", null));
     fails("BAD_REQUEST", () -> auth.login("huy", "á".repeat(37)));
   }
+  @Test void dangKyThanhCongVaTuDangNhap() {
+    session(12, "Minh Anh", false);
+    db.on("WHERE username=? OR email=?", List.of());
+    db.on("LAST_INSERT_ID", 12L);
+    var login = auth.register(" Minh_Anh ", " MA@Example.com ", " Minh  Anh ", "matkhau123");
+    assertEquals(12, login.user().userId());
+    var args = db.writes("INSERT INTO users").get(0).args();
+    assertEquals(List.of("minh_anh", "ma@example.com"), args.subList(0, 2));
+    assertTrue(auth.bcrypt.matches("matkhau123", (String) args.get(2)));
+    assertEquals("Minh Anh", args.get(3));
+    assertTrue(db.wrote("INSERT INTO user_sessions"));
+  }
+  @Test void dangKyTrungTenHoacEmail() {
+    db.on("WHERE username=? OR email=?", List.of(FakeDb.row("username", "huy", "email", "x@y.z")));
+    assertTrue(fails("CONFLICT", () -> auth.register("HUY", "a@b.c", "Huy", "matkhau123")).getMessage().contains("Tên đăng nhập"));
+    db.on("WHERE username=? OR email=?", List.of(FakeDb.row("username", "khac", "email", "a@b.c")));
+    assertTrue(fails("CONFLICT", () -> auth.register("huy", "A@b.c", "Huy", "matkhau123")).getMessage().contains("Email"));
+    assertFalse(db.wrote("INSERT"));
+  }
+  @Test void dangKyDuLieuSai() {
+    fails("BAD_REQUEST", () -> auth.register("ab", "a@b.c", "Huy", "matkhau123"));
+    fails("BAD_REQUEST", () -> auth.register("huy vu", "a@b.c", "Huy", "matkhau123"));
+    fails("BAD_REQUEST", () -> auth.register("huy", "khongphaiemail", "Huy", "matkhau123"));
+    fails("BAD_REQUEST", () -> auth.register("huy", "a@b.c", " ", "matkhau123"));
+    fails("BAD_REQUEST", () -> auth.register("huy", "a@b.c", "Huy", "ngan"));
+    fails("BAD_REQUEST", () -> auth.register("huy", "a@b.c", "Huy", "á".repeat(37)));
+    assertTrue(db.writes.isEmpty());
+  }
+  @Test void dangXuatThuHoiPhien() {
+    auth.logout(user(3));
+    var w = db.writes("UPDATE user_sessions SET revoked_at").get(0);
+    assertEquals("session-3", w.args().get(1));
+  }
 }

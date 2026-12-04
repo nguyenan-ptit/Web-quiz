@@ -75,12 +75,4 @@ class GameHistoryServiceTest {
     fails("BAD_REQUEST", () -> history.list(user(1), "x"));
     fails("FORBIDDEN", () -> history.list(guest(1), "player"));
   }
-  @Test void xepHang() {
-    db.on("AS games_played", List.of(
-        FakeDb.row("user_id", 1L, "display_name", "A", "games_played", 2, "wins", 1, "total_score", 149, "total_correct", 3, "total_rounds", 4),
-        FakeDb.row("user_id", 2L, "display_name", "B", "games_played", 1, "wins", 0, "total_score", 0, "total_correct", 0, "total_rounds", 0)));
-    var l = history.leaderboard();
-    assertEquals(0.75, l.get(0).correctRate());
-    assertEquals(0.0, l.get(1).correctRate());
-  }
 }

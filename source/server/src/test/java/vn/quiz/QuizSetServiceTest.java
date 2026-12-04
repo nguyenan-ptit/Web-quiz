@@ -194,4 +194,58 @@ class QuizSetServiceTest {
     @Test void thieuNgoacDong() { fails("BAD_REQUEST", () -> run("SINGLE,\"q,a,b,c,d,1,20,100,")); }
     @Test void rong() { fails("BAD_REQUEST", () -> sets.importCsv(user(1), 10, " ")); }
   }
+
+  @Nested class ChiaSeLienKet {
+    static final String TOKEN = "K7QX2M9P";
+    void summary(long owner) {
+      db.on("AS question_count", List.of(FakeDb.row("id", 10L, "owner_id", owner, "owner_name", "A", "title", "De", "description", null,
+          "visibility", "PRIVATE", "copied_from_id", null, "question_count", 1, "play_count", 0, "updated_at", null)));
+    }
+    @Test void batTaoLienKetMoi() {
+      db.on("SELECT share_code", (Object) null);
+      String t = sets.enableShare(user(1), 10).shareCode();
+      assertTrue(t.matches("[A-HJ-NP-Z2-9]{8}"), t);
+      assertEquals(List.of(t, 10L), db.writes("SET share_code = ?").get(0).args());
+    }
+    @Test void batLaiGiuLienKetCu() {
+      db.on("SELECT share_code", TOKEN);
+      assertEquals(TOKEN, sets.enableShare(user(1), 10).shareCode());
+      assertFalse(db.wrote("SET share_code"));
+    }
+    @Test void tatLienKet() { sets.disableShare(user(1), 10); assertTrue(db.wrote("SET share_code = NULL")); }
+    @Test void chiChuSoHuuBatTat() {
+      fails("FORBIDDEN", () -> sets.enableShare(user(2), 10));
+      fails("FORBIDDEN", () -> sets.disableShare(user(2), 10));
+      fails("FORBIDDEN", () -> sets.enableShare(guest(1), 10));
+      assertTrue(db.writes.isEmpty());
+    }
+    @Test void xemQuaLienKetKhongLoDapAn() {
+      db.on("WHERE share_code = ?", List.of(10L));
+      summary(1);
+      var shared = sets.getShared(user(2), TOKEN);
+      assertFalse(shared.mine());
+      assertEquals(List.of(new SharedQuestionDto(1, "SINGLE", "Q", 1)), shared.questions());
+      assertTrue(sets.getShared(user(1), TOKEN).mine());
+    }
+    @Test void lienKetSaiHoacDaTat() {
+      db.on("WHERE share_code = ?", List.of());
+      fails("NOT_FOUND", () -> sets.getShared(user(2), TOKEN));
+      fails("NOT_FOUND", () -> sets.getShared(user(2), "ngan"));
+      fails("NOT_FOUND", () -> sets.getShared(user(2), null));
+      fails("NOT_FOUND", () -> sets.copyShared(user(2), "' OR 1=1"));
+      fails("NOT_FOUND", () -> sets.getShared(user(2), "K7QX2M90"));
+    }
+    @Test void maKhongPhanBietHoaThuong() {
+      db.answer("WHERE share_code = ?", args -> { assertEquals("K7QX2M9P", args[0]); return List.of(10L); });
+      summary(1);
+      assertDoesNotThrow(() -> sets.getShared(user(2), " k7qx2m9p "));
+    }
+    @Test void saoChepQuaLienKetKeCaRiengTu() {
+      db.on("share_code = ?", List.of(FakeDb.row("id", 10L, "title", "De", "description", null)));
+      summary(2);
+      sets.copyShared(user(2), TOKEN);
+      assertEquals(Arrays.asList(2L, "De (bản sao)", null, 10L), db.writes("INSERT INTO quiz_sets").get(0).args());
+      fails("FORBIDDEN", () -> sets.copyShared(guest(3), TOKEN));
+    }
+  }
 }

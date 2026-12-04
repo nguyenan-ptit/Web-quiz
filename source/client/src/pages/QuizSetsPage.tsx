@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { quizSetApi } from '../lib/quiz-api';
+import { parseShareCode, quizSetApi } from '../lib/quiz-api';
 import { fmtDateTime } from '../lib/format';
 import { notify } from '../store/live';
 import { useAuth } from '../store/auth';
@@ -60,6 +60,8 @@ export default function QuizSetsPage() {
           { value: 'public', label: 'Thư viện công khai' },
         ]}
       />
+
+      {scope === 'public' && <OpenByCode />}
 
       <ErrorBox error={error} />
       {isLoading ? (
@@ -158,6 +160,57 @@ export default function QuizSetsPage() {
         </Modal>
       )}
     </div>
+  );
+}
+
+/** Mở bộ đề được chia sẻ bằng mã 8 ký tự (hoặc dán cả liên kết). */
+function OpenByCode() {
+  const [value, setValue] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const navigate = useNavigate();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const code = parseShareCode(value);
+    if (!code) return setInvalid(true);
+    navigate(`/shared/${code}`);
+  };
+  return (
+    <form className="panel code-entry" onSubmit={submit} aria-labelledby="code-entry-title">
+      <div>
+        <h2 id="code-entry-title" className="panel-title">
+          Có mã bộ đề?
+        </h2>
+        <p className="muted small">Nhập mã 8 ký tự hoặc dán liên kết người khác gửi để xem và sao chép bộ đề, kể cả bộ đề riêng tư.</p>
+      </div>
+      <div className="code-entry-row">
+        <label className="sr-only" htmlFor="set-code">
+          Mã bộ đề
+        </label>
+        <input
+          id="set-code"
+          name="set-code"
+          className="mono"
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setInvalid(false);
+          }}
+          placeholder="VD: K7QX2M9P"
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="characters"
+          aria-invalid={invalid}
+          aria-describedby={invalid ? 'set-code-error' : undefined}
+          required
+        />
+        <button className="btn btn-primary">Mở bộ đề</button>
+      </div>
+      {invalid && (
+        <p id="set-code-error" className="field-error" role="alert">
+          Mã gồm 8 ký tự chữ và số (không có 0, O, 1, I).
+        </p>
+      )}
+    </form>
   );
 }
 

@@ -167,7 +167,7 @@ function MockLobbyPage() {
               <span className="field-label">
                 Mật khẩu <span className="muted">(nếu có)</span>
               </span>
-              <input type="password" name="room-password" value={codePw} onChange={(e) => setCodePw(e.target.value)} autoComplete="off" />
+              <input type="password" name="room-password" value={codePw} onChange={(e) => setCodePw(e.target.value)} autoComplete="new-password" />
             </label>
             <button className="btn btn-primary btn-block">Vào phòng</button>
             <p className="note">
@@ -252,7 +252,7 @@ function PasswordModal({ room, onClose }: { room: LobbyRoom; onClose: () => void
       >
         <label className="field">
           <span className="field-label">Mật khẩu</span>
-          <input type="password" name="join-password" value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="off" autoFocus />
+          <input type="password" name="join-password" value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" autoFocus />
         </label>
         <div className="modal-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose}>

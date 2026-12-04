@@ -96,14 +96,6 @@ public class GameHistoryService {
       List<GameQuestionDto> questions,
       List<PlayerRoundDto> rounds) {}
 
-  public record GlobalLeaderboardEntryDto(
-      long userId,
-      String displayName,
-      int gamesPlayed,
-      int wins,
-      int totalScore,
-      double correctRate) {}
-
   private final JdbcTemplate db;
 
   GameHistoryService(JdbcTemplate db) {
@@ -310,36 +302,5 @@ public class GameHistoryService {
         me,
         game.questions(),
         game.rounds().stream().filter(r -> r.gamePlayerId() == me.id()).toList());
-  }
-
-  public List<GlobalLeaderboardEntryDto> leaderboard() {
-    return db.query("""
-        SELECT u.id AS user_id, u.display_name,
-               COUNT(DISTINCT gp.id) AS games_played,
-               COALESCE(SUM(gp.final_rank = 1), 0) AS wins,
-               COALESCE(SUM(gp.total_score), 0) AS total_score,
-               COALESCE(SUM(gp.correct_count), 0) AS total_correct,
-               COALESCE(SUM(rc.round_cnt), 0) AS total_rounds
-        FROM game_players gp
-        JOIN games g ON g.id = gp.game_id AND g.status = 'FINISHED'
-        JOIN users u ON u.id = gp.user_id AND u.is_guest = FALSE
-        LEFT JOIN (
-            SELECT game_player_id, COUNT(*) AS round_cnt
-            FROM player_rounds
-            GROUP BY game_player_id
-        ) rc ON rc.game_player_id = gp.id
-        GROUP BY u.id, u.display_name
-        ORDER BY total_score DESC, wins DESC, u.id ASC
-        """, (rs, n) -> {
-      int totalRounds = rs.getInt("total_rounds");
-      int totalCorrect = rs.getInt("total_correct");
-      return new GlobalLeaderboardEntryDto(
-          rs.getLong("user_id"),
-          rs.getString("display_name"),
-          rs.getInt("games_played"),
-          rs.getInt("wins"),
-          rs.getInt("total_score"),
-          totalRounds == 0 ? 0.0 : (double) totalCorrect / totalRounds);
-    });
   }
 }

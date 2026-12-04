@@ -5,11 +5,12 @@ import { Icon } from '../components/icons';
 import { quizSocket } from '../lib/socket';
 import { useAuth } from '../store/auth';
 import { useLive } from '../store/live';
+import { loadRoomName, saveRoomName } from '../lib/room-name';
 
 export default function WaitingLobby() {
   const user = useAuth((s) => s.user)!;
   const { room, status, pending, roomError } = useLive();
-  const [name, setName] = useState(() => localStorage.getItem('quiz.name') || user.displayName);
+  const [name, setName] = useState(() => loadRoomName(user));
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [creating, setCreating] = useState(false);
@@ -17,7 +18,7 @@ export default function WaitingLobby() {
   const join = (e: FormEvent) => {
     e.preventDefault();
     if (disabled) return;
-    localStorage.setItem('quiz.name', name.trim());
+    saveRoomName(user.id, name);
     void quizSocket.joinRoom(code, password || undefined, name.trim());
   };
   return (
@@ -32,7 +33,7 @@ export default function WaitingLobby() {
           <form className="form" onSubmit={join}>
             <label className="field"><span className="field-label">Tên hiển thị trong phòng</span><input name="displayName" autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} required placeholder="Ví dụ: Minh Anh" /><span className="field-hint">Mỗi người trong phòng cần một tên khác nhau.</span></label>
             <label className="field"><span className="field-label">Mã phòng</span><input className="code-input mono" name="roomCode" autoComplete="off" spellCheck={false} autoCapitalize="characters" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} pattern="[A-Za-z0-9]{6}" maxLength={6} required placeholder="ABC234" /></label>
-            <label className="field"><span className="field-label">Mật khẩu <span className="muted">(nếu có)</span></span><input name="roomPassword" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} /></label>
+            <label className="field"><span className="field-label">Mật khẩu <span className="muted">(nếu có)</span></span><input name="roomPassword" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={72} /></label>
             {roomError && <p className="field-error" role="alert">{roomError}</p>}
             <button className="btn btn-primary btn-lg" disabled={disabled}>{pending ? 'Đang xử lý…' : 'Vào phòng'}</button>
           </form>
@@ -50,6 +51,7 @@ export default function WaitingLobby() {
 }
 
 function CreateRoom({ name, onClose }: { name: string; onClose: () => void }) {
+  const user = useAuth((s) => s.user)!;
   const [title, setTitle] = useState(`Phòng của ${name}`);
   const [isPrivate, setPrivate] = useState(false);
   const [hasPassword, setHasPassword] = useState(false);
@@ -59,7 +61,7 @@ function CreateRoom({ name, onClose }: { name: string; onClose: () => void }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (pending || status !== 'OPEN') return;
-    localStorage.setItem('quiz.name', name);
+    saveRoomName(user.id, name);
     const ok = await quizSocket.createRoom(title.trim(), isPrivate ? 'PRIVATE' : 'PUBLIC', hasPassword ? password : null, name, maxPlayers);
     if (ok) onClose();
   };

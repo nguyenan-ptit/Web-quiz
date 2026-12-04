@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.*;
 @DisplayName("Người 3 - Nhận đáp án")
 class GameServiceTest {
   final FakeDb db = new FakeDb();
-  final GameService game = new GameService(db);
+  final GameService game = new GameService(db, org.mockito.Mockito.mock(RoomService.class));
 
   @BeforeEach void setup() {
     round("ACTIVE");

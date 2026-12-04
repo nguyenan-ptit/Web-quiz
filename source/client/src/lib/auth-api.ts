@@ -3,13 +3,13 @@ import type { User } from '../types';
 import { mockEnabled } from './runtime';
 
 export { getToken };
-export type Identity = { userId: number; displayName: string; isGuest: boolean };
+export type Identity = { userId: number; displayName: string; isGuest: boolean; role?: User['role'] };
 
 // The room backend returns identity only; keep the shared UI User contract.
 export function toUser(identity: Identity): User {
   return {
     id: identity.userId, displayName: identity.displayName, isGuest: identity.isGuest,
-    username: null, email: null, role: 'USER', status: 'ACTIVE', createdAt: '',
+    username: null, email: null, role: identity.role ?? 'USER', status: 'ACTIVE', createdAt: '',
   };
 }
 
@@ -36,5 +36,10 @@ export const authApi: typeof mockAuth = mockEnabled ? mockAuth : {
   guest: (input) => identify('guest', input),
   register: (input) => identify('register', input),
   me: async () => toUser(await request('me')),
-  logout: async () => { localStorage.removeItem('quiz.token'); return true; },
+  logout: async () => {
+    // Thu hồi phiên ở server; dù lỗi mạng vẫn xóa token cục bộ để người dùng thoát được.
+    if (getToken()) await request('logout', {}).catch(() => undefined);
+    localStorage.removeItem('quiz.token');
+    return true;
+  },
 };

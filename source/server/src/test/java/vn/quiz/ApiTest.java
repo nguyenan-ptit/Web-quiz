@@ -33,10 +33,8 @@ class ApiTest {
     verify(history).list(user(1), "player");
   }
   @Test void ketQuaCuaToi() throws Exception { mvc.perform(get("/api/games/abc/my-result")).andExpect(status().isOk()); verify(history).getMyResult(user(1), "abc"); }
-  @Test void xepHangPhaiDangNhap() throws Exception {
-    when(auth.fromHeader(any())).thenThrow(new Problem("UNAUTHENTICATED", "x"));
-    mvc.perform(get("/api/leaderboard")).andExpect(status().isUnauthorized());
-    verifyNoInteractions(history);
+  @Test void khongConXepHangToanHeThong() throws Exception {
+    mvc.perform(get("/api/leaderboard")).andExpect(status().isNotFound());
   }
   @Test void thaoTacBoDe() throws Exception {
     mvc.perform(put("/api/questions/7").contentType(MediaType.APPLICATION_JSON).content("{\"type\":\"SINGLE\",\"choices\":[{\"content\":\"a\",\"isCorrect\":true}]}")).andExpect(status().isOk());
@@ -51,5 +49,27 @@ class ApiTest {
     mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"\",\"password\":\"x\"}")).andExpect(status().isBadRequest());
     mvc.perform(post("/api/auth/guest").contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\" \"}")).andExpect(status().isBadRequest());
     verify(auth, never()).login(any(), any());
+  }
+  @Test void dangKyVaTrungLap() throws Exception {
+    String body = "{\"username\":\"huy\",\"email\":\"a@b.c\",\"displayName\":\"Huy\",\"password\":\"matkhau123\"}";
+    mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+    verify(auth).register("huy", "a@b.c", "Huy", "matkhau123");
+    when(auth.register(any(), any(), any(), any())).thenThrow(new Problem("CONFLICT", "trung"));
+    mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isConflict());
+    mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"huy\"}")).andExpect(status().isBadRequest());
+  }
+  @Test void dangXuat() throws Exception {
+    mvc.perform(post("/api/auth/logout")).andExpect(jsonPath("$.loggedOut").value(true));
+    verify(auth).logout(user(1));
+  }
+  @Test void chiaSeBoDe() throws Exception {
+    mvc.perform(post("/api/quiz-sets/3/share")).andExpect(status().isOk());
+    verify(sets).enableShare(user(1), 3);
+    mvc.perform(delete("/api/quiz-sets/3/share")).andExpect(jsonPath("$.shared").value(false));
+    verify(sets).disableShare(user(1), 3);
+    mvc.perform(get("/api/shared/abc")).andExpect(status().isOk());
+    verify(sets).getShared(user(1), "abc");
+    mvc.perform(post("/api/shared/abc/copy")).andExpect(status().isOk());
+    verify(sets).copyShared(user(1), "abc");
   }
 }

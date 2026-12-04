@@ -1,6 +1,6 @@
 import { RoomConnection, type Room as WireRoom, type Event } from '../connection';
 import type { ClientMessage } from '../protocol';
-import type {LeaderboardEntry, Room } from '../types';
+import type { ChatMessage, LeaderboardEntry, Room } from '../types';
 import { useAuth } from '../store/auth';
 import { initialLive, navigateTo, notify, pushLog, useLive, type ConnStatus } from '../store/live';
 import { toUser } from './auth-api';
@@ -14,6 +14,8 @@ function toRoom(room: WireRoom): Room {
     members: room.members.map((member) => ({ ...member, status: 'JOINED', joinedAt: '' })),
   };
 }
+
+const NO_MESSAGES: ChatMessage[] = [];
 
 const statuses: Record<string, ConnStatus> = {
   idle: 'IDLE', connecting: 'CONNECTING', connected: 'OPEN', reconnecting: 'RECONNECTING', expired: 'CLOSED', replaced: 'REPLACED',
@@ -37,6 +39,8 @@ export class BackendRoomSocket {
         status: statuses[state.status], pending: state.pending,
         me: state.user ? toUser(state.user) : null,
         room: state.room ? toRoom(state.room) : null,
+        // Chỉ hiện tin của đúng phòng đang ở, để rời phòng A sang B không lẫn tin.
+        messages: state.chat && state.room && state.chat.roomId === state.room.roomId ? state.chat.messages : NO_MESSAGES,
       });
       if (state.message && state.message !== this.lastMessage) notify(state.message, 'info');
       this.lastMessage = state.message;
@@ -196,6 +200,17 @@ export class BackendRoomSocket {
     const room = useLive.getState().room;
     if (ok && room) navigateTo(`/rooms/${room.roomCode}`);
     return ok;
+  }
+  /** Gửi tin; trả về true khi server đã lưu. Lỗi hiện một lần qua thông báo chung của kết nối. */
+  async sendChat(content: string): Promise<boolean> {
+    try {
+      await this.transport.send('SEND_CHAT', { content });
+      return true;
+    } catch (error) {
+      // Lỗi từ server đã được đặt vào message; lỗi phía client (mất kết nối, đang chờ) thì chưa.
+      this.transport.message((error as Error).message);
+      return false;
+    }
   }
   leaveRoom() { return useLive.getState().room ? this.command('LEAVE_ROOM') : Promise.resolve(true); }
   send(message: ClientMessage, _silent = false): string | null {

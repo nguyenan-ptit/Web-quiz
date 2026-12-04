@@ -36,6 +36,9 @@ public class RoomSocket extends TextWebSocketHandler {
  final ConcurrentMap<Long,Grace> grace=new ConcurrentHashMap<>();
  final ConcurrentMap<String,History> histories=new ConcurrentHashMap<>();
  volatile long lastHistoryCleanup;
+ // CH4: thời điểm các tin đã gửi trong 10 giây gần nhất, gắn theo người dùng (không theo kết nối) để tải lại trang không né được.
+ static final int CHAT_LIMIT=5; static final long CHAT_WINDOW_MS=10_000;
+ final ConcurrentMap<Long,ArrayDeque<Long>> chatTimes=new ConcurrentHashMap<>();
  // Bounded user stripes; reference-counted room locks serialize commands and presence.
  final Object[] userLocks=locks();
  final KeyedLocks roomLocks=new KeyedLocks(); final AtomicLong version=new AtomicLong();
@@ -133,7 +136,7 @@ public class RoomSocket extends TextWebSocketHandler {
     send(c,reply("AUTH_OK",request,auth.user(i)));
     if(room!=null) {
      var snapshot=rooms.snapshot(room,version.incrementAndGet(),this::online);
-     send(c,reply("ROOM_STATE",null,snapshot)); broadcast(snapshot,null);
+     send(c,reply("ROOM_STATE",null,snapshot)); send(c,chatHistory(room)); broadcast(snapshot,null);
     }
    };
    if(room==null) replace.run(); else try(var lease=roomLocks.acquire(room)) { replace.run(); }
@@ -143,7 +146,10 @@ public class RoomSocket extends TextWebSocketHandler {
   long user=c.identity.userId();
   if(type.equals("CREATE_ROOM")) {
    String id=rooms.create(c.identity,p);
-   try(var lease=roomLocks.acquire(id)) { return reply("ROOM_STATE",request,rooms.snapshot(id,version.incrementAndGet(),this::online)); }
+   try(var lease=roomLocks.acquire(id)) {
+    Reply history=chatHistory(id); afterResponse.add(()->send(c,history));
+    return reply("ROOM_STATE",request,rooms.snapshot(id,version.incrementAndGet(),this::online));
+   }
   }
   String room=type.equals("JOIN_ROOM")?rooms.byCode(RoomService.code(p)):rooms.current(user);
   require(room!=null,"ROOM_NOT_FOUND","Bạn chưa tham gia phòng nào.");
@@ -151,6 +157,7 @@ public class RoomSocket extends TextWebSocketHandler {
    if(type.equals("JOIN_ROOM")) {
     rooms.join(c.identity,room,p);
     var snapshot=rooms.snapshot(room,version.incrementAndGet(),this::online);
+    Reply history=chatHistory(room); afterResponse.add(()->send(c,history));
     broadcast(snapshot,user); return reply("ROOM_STATE",request,snapshot);
    }
    if(type.equals("LEAVE_ROOM")) {
@@ -221,6 +228,20 @@ public class RoomSocket extends TextWebSocketHandler {
 
      return reply("ANSWER_RECORDED", request, Map.of("roundId", submission.roundId() ,"result", submission.result(), "score", submission.score(), "totalScore", submission.totalScore(), "bonus", submission.bonus(), "streak", submission.streak()));
    }
+   if(type.equals("SEND_CHAT")) {
+    String content=RoomService.chatContent(p);
+    long at=now(); ArrayDeque<Long> times=chatTimes.computeIfAbsent(user,k->new ArrayDeque<>());
+    synchronized(times) {
+     while(!times.isEmpty() && at-times.peekFirst()>=CHAT_WINDOW_MS) times.pollFirst();
+     require(times.size()<CHAT_LIMIT,"RATE_LIMITED","Bạn gửi quá nhanh. Mỗi người tối đa "+CHAT_LIMIT+" tin trong 10 giây.");
+    }
+    var sent=rooms.sendChat(user,room,content); // CH6: đã lưu MySQL rồi mới gửi
+    synchronized(times) { times.addLast(at); }
+    Map<String,Object> payload=Map.of("roomId",room,"message",sent.message());
+    Reply event=reply("CHAT_MESSAGE",null,payload);
+    afterResponse.add(()->{ for(long m:sent.recipients()) if(m!=user) toUser(m,event); });
+    return reply("CHAT_MESSAGE",request,payload);
+   }
    require(Set.of("TRANSFER_HOST","KICK_MEMBER").contains(type),"BAD_REQUEST","Loại thông điệp không được hỗ trợ.");
    var change=rooms.manage(user,room,type,RoomService.target(p),this::online);
    if(change.kicked()!=null) {
@@ -230,6 +251,7 @@ public class RoomSocket extends TextWebSocketHandler {
    return reply("ROOM_STATE",request,snapshot);
   }
  }
+ Reply chatHistory(String room) { return reply("CHAT_HISTORY",null,Map.of("roomId",room,"messages",rooms.recentChat(room))); }
  void broadcast(RoomService.Snapshot snapshot,Long except) {
   Reply event=reply("ROOM_UPDATED",null,snapshot);
   for(var m:snapshot.members()) if(except==null || m.userId()!=except) toUser(m.userId(),event);
@@ -304,6 +326,12 @@ public class RoomSocket extends TextWebSocketHandler {
   }
   for(long user:grace.keySet()) { try { expire(user); } catch(Exception ignored) {} }
   histories.entrySet().removeIf(e->e.getValue().expires<=now());
+  for(var e:chatTimes.entrySet()) {
+   synchronized(userLock(e.getKey())) {
+    var times=e.getValue();
+    synchronized(times) { if(times.isEmpty() || now()-times.peekLast()>=CHAT_WINDOW_MS) chatTimes.remove(e.getKey(),times); }
+   }
+  }
   if(now()-lastHistoryCleanup>=60000 && !histories.isEmpty()) {
    lastHistoryCleanup=now();
    var valid=new HashSet<>(auth.db.queryForList("SELECT s.id FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.revoked_at IS NULL AND s.expires_at>? AND u.status='ACTIVE'",String.class,java.sql.Timestamp.from(clock.instant())));

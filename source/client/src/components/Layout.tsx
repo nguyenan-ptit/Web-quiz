@@ -278,7 +278,6 @@ export function Layout() {
             <NavLink to="/lobby">Sảnh</NavLink>
             {!user?.isGuest && <NavLink to="/quiz-sets">Bộ đề</NavLink>}
             {!user?.isGuest && <NavLink to="/history">Lịch sử</NavLink>}
-            <NavLink to="/leaderboard">Xếp hạng</NavLink>
             {mockEnabled && user?.role === 'ADMIN' && <NavLink to="/admin">Quản trị</NavLink>}
           </nav>
           <div className="masthead-right">

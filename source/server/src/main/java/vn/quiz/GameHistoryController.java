@@ -32,10 +32,4 @@ public class GameHistoryController {
       @PathVariable String id) {
     return history.getMyResult(auth.fromHeader(header), id);
   }
-
-  @GetMapping("/api/leaderboard")
-  Object leaderboard(@RequestHeader(value = "Authorization", required = false) String header) {
-    auth.fromHeader(header);
-    return history.leaderboard();
-  }
 }

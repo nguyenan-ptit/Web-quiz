@@ -60,6 +60,35 @@ public class QuizSetController {
     return quizSets.copyPublic(auth.fromHeader(header), id);
   }
 
+  @PostMapping("/api/quiz-sets/{id}/share")
+  Object enableShare(
+      @RequestHeader(value = "Authorization", required = false) String header,
+      @PathVariable long id) {
+    return quizSets.enableShare(auth.fromHeader(header), id);
+  }
+
+  @DeleteMapping("/api/quiz-sets/{id}/share")
+  Object disableShare(
+      @RequestHeader(value = "Authorization", required = false) String header,
+      @PathVariable long id) {
+    quizSets.disableShare(auth.fromHeader(header), id);
+    return Map.of("shared", false);
+  }
+
+  @GetMapping("/api/shared/{code}")
+  Object shared(
+      @RequestHeader(value = "Authorization", required = false) String header,
+      @PathVariable String code) {
+    return quizSets.getShared(auth.fromHeader(header), code);
+  }
+
+  @PostMapping("/api/shared/{code}/copy")
+  Object copyShared(
+      @RequestHeader(value = "Authorization", required = false) String header,
+      @PathVariable String code) {
+    return quizSets.copyShared(auth.fromHeader(header), code);
+  }
+
   @PostMapping("/api/quiz-sets/{id}/questions")
   Object addQuestion(
       @RequestHeader(value = "Authorization", required = false) String header,

@@ -150,4 +150,55 @@ class RoomServiceTest {
     for (String s : List.of("{}", "{'targetUserId':0}", "{'targetUserId':'3'}", "{'targetUserId':1.5}"))
       fails("BAD_REQUEST", () -> RoomService.target(json(s)));
   }
+
+  @Nested class ChatPhongCho {
+    String content(String raw) { return RoomService.chatContent(Fixtures.JSON.createObjectNode().put("content", raw)); }
+    @Test void boKhoangTrangHaiDau() { assertEquals("Xin chào", content("  Xin chào \t")); }
+    @Test void doDaiT4T5() {
+      fails("BAD_REQUEST", () -> content("   "));
+      assertEquals(300, content("a".repeat(300)).length());
+      fails("BAD_REQUEST", () -> content("a".repeat(301)));
+      String emoji = "😀".repeat(300); // 600 đơn vị UTF-16 nhưng 300 ký tự
+      assertEquals(emoji, content(emoji));
+      fails("BAD_REQUEST", () -> content("😀".repeat(301)));
+    }
+    @Test void kyTuDieuKhien() {
+      fails("BAD_REQUEST", () -> content("a\u0000b"));
+      fails("BAD_REQUEST", () -> content("dòng 1\ndòng 2"));
+    }
+    @Test void thieuNoiDung() { fails("BAD_REQUEST", () -> RoomService.chatContent(json("{}"))); }
+    @Test void guiThanhCongLuuRoiTraVe() {
+      db.on("SELECT display_name FROM room_members", List.of("An"));
+      db.on("LAST_INSERT_ID", 125L);
+      var sent = rooms.sendChat(1, "R", "<script>alert(1)</script>");
+      assertEquals(Arrays.asList("R", 1L, "<script>alert(1)</script>", java.sql.Timestamp.from(NOW)), db.writes("INSERT INTO room_messages").get(0).args());
+      assertEquals(new RoomService.ChatMessage(125, "R", 1, "An", "<script>alert(1)</script>", NOW.toString()), sent.message());
+      assertEquals(List.of(1L, 2L), sent.recipients());
+    }
+    @Test void nguoiNgoaiBiTuChoiT3() {
+      db.on("SELECT display_name FROM room_members", List.of());
+      fails("FORBIDDEN", () -> rooms.sendChat(9, "R", "x"));
+      assertFalse(db.wrote("room_messages"));
+    }
+    @Test void phongDangChoiT12() {
+      room("PLAYING", null, 20);
+      db.on("SELECT display_name FROM room_members", List.of("An"));
+      fails("ROOM_NOT_WAITING", () -> rooms.sendChat(1, "R", "x"));
+      assertFalse(db.wrote("room_messages"));
+    }
+    @Test void lichSuTuCuDenMoiT10() {
+      db.on("FROM room_messages m", List.of(
+          FakeDb.row("id", 3L, "user_id", 2L, "display_name", "Bình", "content", "c", "sent_at", java.sql.Timestamp.from(NOW.plusSeconds(2))),
+          FakeDb.row("id", 2L, "user_id", 1L, "display_name", null, "content", "b", "sent_at", java.sql.Timestamp.from(NOW.plusSeconds(1))),
+          FakeDb.row("id", 1L, "user_id", 1L, "display_name", "An", "content", "a", "sent_at", java.time.LocalDateTime.ofInstant(NOW, java.time.ZoneOffset.UTC))));
+      var list = rooms.recentChat("R");
+      assertEquals(List.of(1L, 2L, 3L), list.stream().map(RoomService.ChatMessage::id).toList());
+      assertEquals(NOW.toString(), list.get(0).sentAt());
+      assertEquals("Người chơi", list.get(1).displayName());
+    }
+    @Test void lichSuGioiHan50Tin() {
+      db.answer("FROM room_messages m", args -> { assertEquals("R", args[0]); return List.of(); });
+      assertTrue(rooms.recentChat("R").isEmpty());
+    }
+  }
 }

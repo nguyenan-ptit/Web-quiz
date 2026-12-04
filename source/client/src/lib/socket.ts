@@ -114,6 +114,9 @@ class QuizSocket {
     this.wantJoinNav = true;
     this.send({ type: 'JOIN_ROOM', payload: { roomCode, password } });
   }
+  async sendChat(content: string): Promise<boolean> {
+    return this.send({ type: 'SEND_CHAT', payload: { content } }) !== null;
+  }
   leaveRoom() {
     this.send({ type: 'LEAVE_ROOM' }, true);
     useLive.setState({ room: null, messages: [], game: null });

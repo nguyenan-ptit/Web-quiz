@@ -25,6 +25,8 @@ public class RoomService {
  public record Member(long userId,String displayName,boolean isGuest,boolean online) {}
  public record Snapshot(String roomId,String roomCode,String title,String status,String visibility,boolean hasPassword,long hostUserId,int maxPlayers,int memberCount,List<Member> members,long roomVersion, Long quizSetId, int questionTimeMs) {}
  public record Change(String roomId,List<Long> recipients,Long kicked,boolean closed) {}
+ public record ChatMessage(long id,String roomId,long userId,String displayName,String content,String sentAt) {}
+ public record ChatSent(ChatMessage message,List<Long> recipients) {}
  Timestamp now() { return Timestamp.from(clock.instant()); }
  public String current(long user) {
   var rows=db.queryForList("SELECT room_id FROM room_members WHERE user_id=? AND status='JOINED'",String.class,user);
@@ -97,6 +99,45 @@ public class RoomService {
    else db.update("UPDATE room_members SET display_name=?,normalized_name=?,status='JOINED',joined_at=?,left_at=NULL WHERE room_id=? AND user_id=?",display,Names.normalized(display),now(),id,actor.userId());
    return new Change(id,recipients(id),null,false);
   });
+ }
+ /** CH3: 1–300 ký tự (đếm theo code point) sau khi bỏ khoảng trắng hai đầu, không có ký tự điều khiển. */
+ public static String chatContent(JsonNode p) {
+  String c=text(p,"content",4000,false).strip();
+  int n=c.codePointCount(0,c.length());
+  require(n>=1,"BAD_REQUEST","Tin nhắn không được để trống.");
+  require(n<=300,"BAD_REQUEST","Tin nhắn tối đa 300 ký tự.");
+  require(c.codePoints().noneMatch(Character::isISOControl),"BAD_REQUEST","Tin nhắn chứa ký tự không hợp lệ.");
+  return c;
+ }
+ /** CH1, CH2, CH6: chỉ thành viên đang ở phòng WAITING; lưu xong mới trả tin để gửi cho phòng. */
+ public ChatSent sendChat(long user,String roomId,String content) {
+  return tx.execute(s->{
+   lockRoom(roomId);
+   var names=db.queryForList("SELECT display_name FROM room_members WHERE room_id=? AND user_id=? AND status='JOINED'",String.class,roomId,user);
+   require(!names.isEmpty(),"FORBIDDEN","Bạn không còn ở trong phòng này.");
+   Timestamp at=now();
+   db.update("INSERT INTO room_messages(room_id,user_id,content,sent_at) VALUES(?,?,?,?)",roomId,user,content,at);
+   long id=db.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+   return new ChatSent(new ChatMessage(id,roomId,user,names.get(0),content,at.toInstant().toString()),recipients(roomId));
+  });
+ }
+ /** CH4: 50 tin gần nhất của phòng, xếp từ cũ đến mới; tên lấy theo tên hiện tại trong phòng. */
+ public List<ChatMessage> recentChat(String roomId) {
+  var rows=db.queryForList("""
+    SELECT m.id,m.user_id,rm.display_name,m.content,m.sent_at
+    FROM room_messages m
+    LEFT JOIN room_members rm ON rm.room_id=m.room_id AND rm.user_id=m.user_id
+    WHERE m.room_id=?
+    ORDER BY m.sent_at DESC,m.id DESC
+    LIMIT 50""",roomId);
+  List<ChatMessage> out=new ArrayList<>(rows.size());
+  for(int i=rows.size()-1;i>=0;i--) {
+   var r=rows.get(i); Object at=r.get("sent_at");
+   String sentAt=at instanceof Timestamp t?t.toInstant().toString():at instanceof java.time.LocalDateTime l?l.toInstant(java.time.ZoneOffset.UTC).toString():String.valueOf(at);
+   String name=(String)r.get("display_name");
+   out.add(new ChatMessage(((Number)r.get("id")).longValue(),roomId,((Number)r.get("user_id")).longValue(),name==null?"Người chơi":name,(String)r.get("content"),sentAt));
+  }
+  return out;
  }
  public Change manage(long actor,String id,String type,long target,LongPredicate online) {
   return tx.execute(s->{

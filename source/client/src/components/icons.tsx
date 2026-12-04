@@ -11,6 +11,7 @@ const paths = {
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   arrowDown: 'M12 5v14M6 13l6 6 6-6',
   copy: 'M9 9h10v10H9zM5 15V5h10',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   lock: 'M6 11h12v9H6zM9 11V8a3 3 0 016 0v3',
   crown: 'M4 18h16M5 15l-1-8 5 4 3-6 3 6 5-4-1 8z',
   upload: 'M12 16V4M7 9l5-5 5 5M5 20h14',

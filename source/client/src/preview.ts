@@ -9,7 +9,7 @@ export type PreviewView = 'entry' | 'user' | 'guest' | 'host-room' | 'member-roo
 
 /** Local UI data only. Never authenticates or sends requests to the backend. */
 export class PreviewConnection {
-  private state: State = { user: null, room: null, status: 'idle', message: '', pending: false };
+  private state: State = { user: null, room: null, chat: null, status: 'idle', message: '', pending: false };
   private listeners = new Set<() => void>();
 
   getSnapshot = () => this.state;

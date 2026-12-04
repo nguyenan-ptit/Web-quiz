@@ -1,8 +1,7 @@
 import {
   gameApi as mockGameApi,
-  statsApi as mockStatsApi,
 } from '../mock/api';
-import type { Game, GameHistoryItem, GlobalLeaderboardEntry } from '../types';
+import type { Game, GameHistoryItem } from '../types';
 import { apiFetch } from './http';
 import { mockEnabled } from './runtime';
 
@@ -14,11 +13,4 @@ export const gameApi: typeof mockGameApi = mockEnabled
 
       get: (id: string) =>
         apiFetch<Game>(`/api/games/${encodeURIComponent(id)}`),
-    };
-
-export const statsApi: typeof mockStatsApi = mockEnabled
-  ? mockStatsApi
-  : {
-      leaderboard: () =>
-        apiFetch<GlobalLeaderboardEntry[]>('/api/leaderboard'),
     };

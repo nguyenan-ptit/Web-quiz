@@ -13,7 +13,7 @@ public class AuthService {
  public record Identity(String sessionId,long userId,String displayName,boolean isGuest,String role,Instant expiresAt) {
   public boolean isAdmin() { return "ADMIN".equals(role); }
  }
- public record User(long userId,String displayName,boolean isGuest) {}
+ public record User(long userId,String displayName,boolean isGuest,String role) {}
  public record Login(String token,User user) {}
  final JdbcTemplate db; final TransactionTemplate tx; final Clock clock;
  final BCryptPasswordEncoder bcrypt=new BCryptPasswordEncoder();
@@ -23,7 +23,7 @@ public class AuthService {
   try { return MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)); }
   catch(NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
  }
- public User user(Identity i) { return new User(i.userId(),i.displayName(),i.isGuest()); }
+ public User user(Identity i) { return new User(i.userId(),i.displayName(),i.isGuest(),i.role()); }
  public Identity fromHeader(String header) {
   return authenticate(header!=null && header.startsWith("Bearer ")?header.substring(7):null);
  }
@@ -48,6 +48,30 @@ public class AuthService {
   boolean match=bcrypt.matches(password,hash);
   Problem.require(!rows.isEmpty() && match,"UNAUTHENTICATED","Tên đăng nhập hoặc mật khẩu không đúng.");
   return tx.execute(s->issue(((Number)rows.get(0).get("id")).longValue()));
+ }
+ public Login register(String username,String email,String displayName,String password) {
+  String u=username==null?"":username.trim().toLowerCase(Locale.ROOT);
+  Problem.require(u.matches("[a-z0-9_]{3,50}"),"BAD_REQUEST","Tên đăng nhập 3–50 ký tự, chỉ gồm chữ không dấu, số và dấu gạch dưới.");
+  String e=email==null?"":email.trim().toLowerCase(Locale.ROOT);
+  Problem.require(e.length()<=254 && e.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"),"BAD_REQUEST","Email không hợp lệ.");
+  String name=Names.display(displayName);
+  Problem.require(password!=null && password.codePointCount(0,password.length())>=8,"BAD_REQUEST","Mật khẩu tối thiểu 8 ký tự.");
+  Problem.require(password.getBytes(StandardCharsets.UTF_8).length<=72,"BAD_REQUEST","Mật khẩu tối đa 72 byte UTF-8.");
+  String hash=bcrypt.encode(password);
+  try {
+   return tx.execute(s->{
+    var taken=db.queryForList("SELECT username,email FROM users WHERE username=? OR email=?",u,e);
+    Problem.require(taken.stream().noneMatch(r->u.equalsIgnoreCase((String)r.get("username"))),"CONFLICT","Tên đăng nhập đã có người dùng.");
+    Problem.require(taken.isEmpty(),"CONFLICT","Email đã được đăng ký.");
+    db.update("INSERT INTO users(username,email,password_hash,display_name,is_guest) VALUES (?,?,?,?,FALSE)",u,e,hash,name);
+    return issue(db.queryForObject("SELECT LAST_INSERT_ID()",Long.class));
+   });
+  } catch(org.springframework.dao.DuplicateKeyException race) {
+   throw new Problem("CONFLICT","Tên đăng nhập hoặc email đã được đăng ký.");
+  }
+ }
+ public void logout(Identity i) {
+  db.update("UPDATE user_sessions SET revoked_at=? WHERE id=? AND revoked_at IS NULL",Timestamp.from(clock.instant()),i.sessionId());
  }
  private Login issue(long userId) {
   byte[] bytes=new byte[32]; random.nextBytes(bytes); String token=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);

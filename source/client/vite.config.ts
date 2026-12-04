@@ -9,6 +9,8 @@ export default defineConfig(({ mode }) => {
     envDir: '../..',
     server: {
       port: 5173,
+      // Mở cho mạng LAN để điện thoại quét mã QR vào phòng được.
+      host: true,
       proxy: {
         '/api': { target, changeOrigin: true },
         '/ws': { target, ws: true },

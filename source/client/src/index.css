@@ -1675,6 +1675,10 @@ input[aria-invalid='true'] {
   gap: 8px;
   margin-top: 14px;
 }
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+}
 .chat-count {
   margin-top: 4px;
   font-family: var(--font-mono);
@@ -2434,6 +2438,190 @@ a.set-title:hover {
   gap: 12px;
   flex-wrap: wrap;
   padding-top: 6px;
+}
+.share-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+}
+.share-panel .panel-head {
+  margin-bottom: 0;
+}
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.share-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+/* ---------- kết quả chung cuộc ---------- */
+.final-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.podium {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  justify-content: center;
+  align-items: end;
+  gap: 10px;
+}
+.podium-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+}
+.podium-name {
+  max-width: 100%;
+  font-weight: 600;
+}
+.podium-score {
+  font-family: var(--font-mono);
+  color: var(--ink-2);
+}
+.podium-block {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 10px;
+  border: 1px solid var(--rule);
+  border-bottom: none;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--sheet);
+}
+.podium-1 .podium-block { height: 112px; background: color-mix(in srgb, var(--accent, #6d5efc) 16%, var(--sheet)); }
+.podium-2 .podium-block { height: 80px; }
+.podium-3 .podium-block { height: 56px; }
+.podium-place {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.podium-step.is-me .podium-name { color: var(--accent, inherit); }
+.final-mine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.final-rank {
+  font-family: var(--font-serif);
+  font-size: 2.6rem;
+  line-height: 1;
+}
+.final-rank .muted { font-size: 1.2rem; }
+.final-stats {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+}
+.final-stats dt {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+.final-stats dd {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+.final-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .podium-block { animation: podium-rise 0.5s ease-out both; transform-origin: bottom; }
+  .podium-2 .podium-block { animation-delay: 0.1s; }
+  .podium-3 .podium-block { animation-delay: 0.2s; }
+}
+@keyframes podium-rise {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.invite-qr {
+  display: flex;
+  justify-content: center;
+}
+.qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--rule);
+}
+.invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.invite-actions .btn {
+  flex: 1 1 140px;
+  justify-content: center;
+}
+.code-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+}
+.code-entry > div:first-child {
+  flex: 1 1 260px;
+}
+.code-entry .field-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.code-entry-row {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 280px;
+}
+.code-entry-row input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.share-row .code-stamp {
+  flex: none;
+}
+.shared-questions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.shared-questions li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.shared-questions .q-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .q-list {
   list-style: none;
@@ -3542,6 +3730,8 @@ textarea:focus-visible {
 
 /* Waiting rooms reuse the shared panels, typography and controls. */
 .waiting-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 24px; align-items: start; }
+.waiting-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.waiting-main .chat { height: 380px; }
 .invite-code { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; letter-spacing: .12em; text-align: center; padding: 20px 0; user-select: all; }
 .waiting-error { padding: 0 24px 16px; }
 @media (max-width: 760px) {

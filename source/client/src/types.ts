@@ -46,6 +46,8 @@ export interface QuizSet {
   title: string;
   description: string;
   visibility: Visibility;
+  /** Mã chia sẻ 8 ký tự; null khi chưa bật. Chỉ chủ sở hữu thấy. */
+  shareCode?: string | null;
   copiedFromId: number | null;
   deletedAt: string | null;
   createdAt: string;
@@ -65,6 +67,13 @@ export interface QuizSetSummary {
   questionCount: number;
   playCount: number;
   updatedAt: string;
+}
+
+/** Bộ đề mở qua liên kết chia sẻ: chỉ xem trước câu hỏi, không có đáp án. */
+export interface SharedQuizSet {
+  set: QuizSetSummary;
+  mine: boolean;
+  questions: { position: number; type: QuestionType; content: string; choiceCount: number }[];
 }
 
 // ---------- Phòng ----------
@@ -253,11 +262,3 @@ export interface QuestionStat {
   timeoutCount: number;
 }
 
-export interface GlobalLeaderboardEntry {
-  userId: number;
-  displayName: string;
-  gamesPlayed: number;
-  wins: number;
-  totalScore: number;
-  correctRate: number;
-}

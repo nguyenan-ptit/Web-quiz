@@ -77,7 +77,8 @@ export type ServerMessage =
   | { type: 'ROOM_STATE'; payload: RoomStatePayload }
   | { type: 'ROOM_UPDATED'; payload: Omit<RoomStatePayload, 'messages'> }
   | { type: 'MEMBER_KICKED'; payload: { roomCode: string; reason: string } }
-  | { type: 'CHAT_MESSAGE'; payload: { message: ChatMessage } }
+  | { type: 'CHAT_MESSAGE'; payload: { roomId?: string; message: ChatMessage } }
+  | { type: 'CHAT_HISTORY'; payload: { roomId: string; messages: ChatMessage[] } }
   | { type: 'GAME_STARTED'; payload: { gameId: string; mode: RoomMode; questionCount: number; startsAt: number; quizTitle: string } }
   | { type: 'QUESTION_STARTED'; payload: { question: QuestionView } }
   | {
