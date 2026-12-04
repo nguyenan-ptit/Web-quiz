@@ -15,6 +15,7 @@ import static vn.quiz.Problem.require;
 /** Database mutations only. Caller holds room serialization lock; sends happen after tx returns. */
 @Service
 public class RoomService {
+
  final JdbcTemplate db; final TransactionTemplate tx; final Clock clock;
  private final AuthService auth;
  private final SecureRandom random=new SecureRandom();
@@ -22,7 +23,7 @@ public class RoomService {
   this.db=db; this.tx=tx; this.clock=clock; this.auth=auth;
  }
  public record Member(long userId,String displayName,boolean isGuest,boolean online) {}
- public record Snapshot(String roomId,String roomCode,String title,String status,String visibility,boolean hasPassword,long hostUserId,int maxPlayers,int memberCount,List<Member> members,long roomVersion) {}
+ public record Snapshot(String roomId,String roomCode,String title,String status,String visibility,boolean hasPassword,long hostUserId,int maxPlayers,int memberCount,List<Member> members,long roomVersion, Long quizSetId, int questionTimeMs) {}
  public record Change(String roomId,List<Long> recipients,Long kicked,boolean closed) {}
  Timestamp now() { return Timestamp.from(clock.instant()); }
  public String current(long user) {
@@ -120,15 +121,7 @@ public class RoomService {
            "Chỉ chủ phòng được thay đổi cấu hình");
    require(questionTimeMs >= 5_000 && questionTimeMs <= 300_000,
            "BAD_REQUEST", "Thời gian mỗi câu phải từ 5 đến 300 giấy");
-   var titles = db.queryForList("""
-           SELECT title
-           From quiz_sets
-           where id = ?
-              and deleted_at is null and (owner_id = ? or visibility = "PUBLIC")
-           for share
-            """, String.class, quizSetId, actor);
-   require(!titles.isEmpty(), "INVALID_QUIZ_SET",
-           "Bộ đề không tồn tại hoặc bạn không có quyền sử dụng");
+   requireUsableQuizSet(quizSetId, actor);
    db.update("""
             update rooms
             set quiz_set_id = ?, question_time_ms = ?
@@ -136,6 +129,18 @@ public class RoomService {
             """, quizSetId, questionTimeMs, roomId);
   });
 
+ }
+ String requireUsableQuizSet(long quizSetId, long actor){
+  var titles = db.queryForList("""
+           SELECT title
+           From quiz_sets
+           where id = ?
+              and deleted_at is null and (owner_id = ? or visibility = 'PUBLIC')
+           for share
+            """, String.class, quizSetId, actor);
+  require(!titles.isEmpty(), "INVALID_QUIZ_SET",
+          "Bộ đề không tồn tại hoặc bạn không có quyền sử dụng");
+  return titles.get(0);
  }
  /** Single policy for explicit leave and grace expiry. Caller serializes with joins and presence. */
  public Change leave(long actor,String id,LongPredicate online) {
@@ -160,9 +165,15 @@ public class RoomService {
  }
  public Snapshot snapshot(String id,long version,LongPredicate online) {
   return tx.execute(s->{
-   var r=db.queryForMap("SELECT id,room_code,title,status,visibility,password_hash IS NOT NULL has_password,host_user_id,max_players FROM rooms WHERE id=?",id);
+   var r=db.queryForMap("SELECT id,room_code,title,status,visibility,password_hash IS NOT NULL has_password,host_user_id,max_players, quiz_set_id, question_time_ms FROM rooms WHERE id=?",id);
    var m=db.query("SELECT m.user_id,m.display_name,u.is_guest FROM room_members m JOIN users u ON u.id=m.user_id WHERE m.room_id=? AND m.status='JOINED' ORDER BY m.joined_at,m.id",(rs,n)->new Member(rs.getLong(1),rs.getString(2),rs.getBoolean(3),online.test(rs.getLong(1))),id);
-   return new Snapshot(id,(String)r.get("room_code"),(String)r.get("title"),(String)r.get("status"),(String)r.get("visibility"),((Number)r.get("has_password")).intValue()!=0,((Number)r.get("host_user_id")).longValue(),((Number)r.get("max_players")).intValue(),m.size(),m,version);
+   Number rawQuizSetId = (Number) r.get("quiz_set_id");
+   Long quizSetId = null;
+   if(rawQuizSetId != null){
+    quizSetId = rawQuizSetId.longValue();
+   }
+   int questionTimeMs = ((Number) r.get("question_time_ms")).intValue();
+   return new Snapshot(id,(String)r.get("room_code"),(String)r.get("title"),(String)r.get("status"),(String)r.get("visibility"),((Number)r.get("has_password")).intValue()!=0,((Number)r.get("host_user_id")).longValue(),((Number)r.get("max_players")).intValue(),m.size(),m,version, quizSetId, questionTimeMs);
   });
  }
  @jakarta.annotation.PostConstruct void reconcile() {

@@ -41,7 +41,7 @@ export class PreviewConnection {
       roomId: 'preview-room', roomCode: 'ABC234', title: 'Cùng ôn tập lập trình mạng',
       status: 'WAITING', visibility: 'PRIVATE', hasPassword: false,
       hostUserId: isHost ? user.userId : 2, maxPlayers: 20, memberCount: 4,
-      roomVersion: 1,
+      roomVersion: 1, quizSetId: null, questionTimeMs: 30000,
       members: [
         { ...user, online: true },
         { userId: 2, displayName: 'Quang Huy', isGuest: false, online: true },
