@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Avatar, Modal, PageHeader, Spinner } from '../components/ui';
+import { Avatar, Modal, PageHeader, Spinner, Toggle } from '../components/ui';
 import { QrCode } from '../components/QrCode';
 import { Chat } from '../components/Chat';
 import { quizSetApi } from '../lib/quiz-api';
+import { StartGameControl } from '../components/StartGameControl';
 import { Icon } from '../components/icons';
 import { quizSocket } from '../lib/socket';
 import { useAuth } from '../store/auth';
@@ -13,6 +14,7 @@ import { loadRoomName, saveRoomName } from '../lib/room-name';
 import type { RoomMember,Room } from '../types';
 
 function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
+  const [shuffleChoices, setShuffleChoices] = useState(room.shuffleChoices);
   const [seconds, setSeconds] = useState(String(room.questionTimeMs / 1000));
   const [selectQuizSetId, setSelectedQuizSetId] = useState(
       String(room.quizSetId ?? '')
@@ -29,7 +31,7 @@ function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
     }
     quizSocket.send({
       type: 'UPDATE_ROOM_CONFIG',
-      payload:  {quizSetId, questionTimeMs},
+      payload: { quizSetId, questionTimeMs, shuffleChoices },
     });
   }
   return (
@@ -62,19 +64,13 @@ function RoomConfigForm({ room, disabled }: { room: Room, disabled: boolean }) {
                 onChange={(event) => setSeconds(event.target.value)}
               />
             </label>
-            <button className="btn btn-primary" type="submit" disabled={selectQuizSetId === '' }>
+            <Toggle label="Xáo thứ tự đáp án" checked={shuffleChoices} onChange={setShuffleChoices} disabled={disabled} />
+            <button className="btn btn-primary" type="submit" disabled={disabled || selectQuizSetId === ''}>
               Lưu cấu hình
             </button>
         </form>
         <div className="start-bar">
-          <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              disabled={disabled || room.quizSetId === null}
-              onClick={() => quizSocket.send({ type: 'START_GAME' })}
-          >
-            Bắt đầu trận <Icon name="arrowRight" />
-          </button>
+      <StartGameControl disabled={disabled || room.quizSetId === null} hasOtherPlayer={room.members.some(m => m.userId !== room.hostUserId && m.status === 'JOINED')} />
         </div>
       </section>
   );
@@ -181,8 +177,9 @@ export default function WaitingRoom() {
       </div>
       <aside className="lobby-side">
         {isHost && room.status === 'WAITING' && (
-            <RoomConfigForm room={room} disabled={disabled} />
+            <RoomConfigForm key={`${room.id}-${room.quizSetId}-${room.questionTimeMs}-${room.shuffleChoices}`} room={room} disabled={disabled} />
         )}
+        {!isHost && <p className="note">Xáo thứ tự đáp án: {room.shuffleChoices ? 'Bật' : 'Tắt'}</p>}
         <InvitePanel roomCode={room.roomCode} onCopy={() => void copy()} />
         <section className="panel panel-quiet"><h2 className="panel-title">Thông tin phòng</h2><dl className="rules"><dt>Chủ phòng</dt><dd>{room.members.find((m) => m.userId === room.hostUserId)?.displayName}</dd><dt>Quyền của bạn</dt><dd>{isHost ? 'Quản lý thành viên, chuyển quyền và rời phòng.' : 'Thành viên phòng chờ.'}</dd><dt>Khi chủ phòng rời</dt><dd>Quyền được chuyển cho tài khoản thành viên đang trực tuyến. Phòng đóng nếu không có người phù hợp.</dd></dl></section>
       </aside>

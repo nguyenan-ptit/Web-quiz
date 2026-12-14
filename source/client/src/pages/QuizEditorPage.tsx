@@ -453,6 +453,7 @@ function ImportModal({ setId, onClose, onDone }: { setId: number; onClose: () =>
   const imp = useMutation({
     mutationFn: () => quizSetApi.importCsv(setId, csv),
     onSuccess: (r) => {
+      setCsv(r.retryCsv);
       onDone();
       if (r.added) notify(`Đã nhập ${r.added} câu hỏi`, 'success');
     },
@@ -470,15 +471,16 @@ function ImportModal({ setId, onClose, onDone }: { setId: number; onClose: () =>
         </p>
         <label className="field">
           <span className="field-label">Chọn file</span>
-          <input type="file" name="csv-file" accept=".csv,text/csv" onChange={onFile} />
+          <input type="file" name="csv-file" accept=".csv,text/csv" disabled={imp.isPending} onChange={onFile} />
         </label>
         <label className="field">
           <span className="field-label">Hoặc dán nội dung</span>
-          <textarea name="csv" className="mono" rows={8} value={csv} onChange={(e) => setCsv(e.target.value)} spellCheck={false} />
+          <textarea name="csv" className="mono" rows={8} value={csv} disabled={imp.isPending} onChange={(e) => setCsv(e.target.value)} spellCheck={false} />
         </label>
         {imp.data && (
           <div className={`alert ${imp.data.errors.length ? 'alert-warn' : 'alert-good'}`} role="status">
             Đã thêm {imp.data.added} câu.
+            {imp.data.errors.length > 0 && ' Ô nhập giữ lại các dòng cần sửa. Số dòng bên dưới tính theo lần gửi vừa rồi.'}
             {imp.data.errors.length > 0 && (
               <ul>
                 {imp.data.errors.map((e) => (
@@ -493,7 +495,7 @@ function ImportModal({ setId, onClose, onDone }: { setId: number; onClose: () =>
           <button className="btn btn-quiet" onClick={onClose}>
             Đóng
           </button>
-          <button className="btn btn-primary" disabled={imp.isPending} onClick={() => imp.mutate()}>
+          <button className="btn btn-primary" disabled={imp.isPending || !csv.trim()} onClick={() => imp.mutate()}>
             {imp.isPending ? 'Đang nhập…' : 'Nhập câu hỏi'}
           </button>
         </div>

@@ -1,7 +1,7 @@
 import { mockEnabled } from '../lib/runtime';
 import WaitingRoom from './WaitingRoom';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { quizSetApi } from '../lib/quiz-api';
 import { quizSocket } from '../lib/socket';
@@ -10,6 +10,7 @@ import { useAuth } from '../store/auth';
 import { notify, useLive } from '../store/live';
 import type { Room, RoomConfig, RoomMember } from '../types';
 import { Avatar, Modal, PageHeader, Spinner, Toggle } from '../components/ui';
+import { StartGameControl } from '../components/StartGameControl';
 import { Icon } from '../components/icons';
 import { Chat } from '../components/Chat';
 
@@ -17,7 +18,6 @@ function MockRoomPage() {
   const { code = '' } = useParams();
   const { room, status, game } = useLive();
   const me = useAuth((s) => s.user)!;
-  const navigate = useNavigate();
   const [pw, setPw] = useState('');
   const tried = useRef(false);
 
@@ -65,7 +65,6 @@ function MockRoomPage() {
   const joined = room.members.filter((m) => m.status === 'JOINED').length;
   const leave = () => {
     quizSocket.leaveRoom();
-    navigate('/lobby');
   };
 
   return (
@@ -336,9 +335,7 @@ function StartBar({ room, isHost }: { room: Room; isHost: boolean }) {
   return (
     <div className="start-bar">
       {reason && <span className="muted small">{reason}</span>}
-      <button className="btn btn-primary btn-lg" disabled={!!reason} onClick={() => quizSocket.send({ type: 'START_GAME' })}>
-        Bắt đầu trận <Icon name="arrowRight" />
-      </button>
+      <StartGameControl disabled={!!reason} hasOtherPlayer={room.members.some(m => m.userId !== room.hostUserId && m.status === 'JOINED')} />
     </div>
   );
 }

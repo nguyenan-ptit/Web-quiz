@@ -23,11 +23,12 @@ export type ClientMessage =
   | { type: 'CREATE_ROOM'; payload: { title: string; visibility: Visibility; password: string | null } }
   | { type: 'JOIN_ROOM'; payload: { roomCode: string; password?: string } }
   | { type: 'LEAVE_ROOM'; payload?: undefined }
+  | { type: 'LEAVE_GAME' | 'END_GAME'; payload: { gameId: string; targetUserId?: number } }
   | { type: 'UPDATE_ROOM_CONFIG'; payload: Partial<RoomConfig> }
   | { type: 'KICK_MEMBER'; payload: { userId: number } }
   | { type: 'TRANSFER_HOST'; payload: { userId: number } }
   | { type: 'SEND_CHAT'; payload: { content: string } }
-  | { type: 'START_GAME'; payload?: undefined }
+  | { type: 'START_GAME'; payload?: { hostPlays: boolean } }
   | { type: 'SUBMIT_ANSWER'; payload: { roundId: string; choiceIds: number[] } }
   | { type: 'RESUME'; payload?: undefined };
 
@@ -75,11 +76,12 @@ export type ServerMessage =
   | { type: 'PONG'; payload: { serverTime: number } }
   | { type: 'LOBBY_ROOMS'; payload: { rooms: LobbyRoom[] } }
   | { type: 'ROOM_STATE'; payload: RoomStatePayload }
+  | { type: 'ROOM_LEFT'; payload: { roomId: string } }
   | { type: 'ROOM_UPDATED'; payload: Omit<RoomStatePayload, 'messages'> }
   | { type: 'MEMBER_KICKED'; payload: { roomCode: string; reason: string } }
   | { type: 'CHAT_MESSAGE'; payload: { roomId?: string; message: ChatMessage } }
   | { type: 'CHAT_HISTORY'; payload: { roomId: string; messages: ChatMessage[] } }
-  | { type: 'GAME_STARTED'; payload: { gameId: string; mode: RoomMode; questionCount: number; startsAt: number; quizTitle: string } }
+  | { type: 'GAME_STARTED'; payload: { gameId: string; mode: RoomMode; questionCount: number; startsAt: number; quizTitle: string; hostUserId?: number; hostPlays?: boolean } }
   | { type: 'QUESTION_STARTED'; payload: { question: QuestionView } }
   | {
       type: 'ANSWER_RECORDED';
@@ -103,6 +105,7 @@ export type ServerMessage =
         question: QuestionView | null;
         totalScore: number;
         finished: boolean;
+        isSpectator: boolean;
         leaderboard: LeaderboardEntry[];
       };
     }

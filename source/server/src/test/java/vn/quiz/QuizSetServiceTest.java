@@ -191,6 +191,18 @@ class QuizSetServiceTest {
     @Test void thieuCot() { error("SINGLE,q,a,b,1", "Thiếu cột"); }
     @Test void haiDapAnChoCauMotDapAn() { error("SINGLE,q,a,b,c,d,1|2,20,100,", "đúng 1 đáp án"); }
     @Test void dongLoiKhongChanDongDung() { var r = run("SINGLE,q,a,b\nSINGLE,ok,a,b,c,d,1,,,"); assertEquals(1, r.added()); assertEquals(1, r.errors().size()); }
+    @Test void retryImportsOnlyCorrectedRows() {
+      String failed = "SINGLE,\"B, \"\"hai\"\"\ndòng\",a,b,c,d,9,,,";
+      var partial = run("SINGLE,A,a,b,c,d,1,,,\n" + failed);
+      assertEquals(1, partial.added());
+      assertEquals(H + failed, partial.retryCsv());
+      var corrected = sets.importCsv(user(1), 10, partial.retryCsv().replace(",9,,,", ",2,,,"));
+      assertEquals(1, corrected.added());
+      assertTrue(corrected.errors().isEmpty());
+      assertEquals("", corrected.retryCsv());
+      assertEquals(List.of("A", "B, \"hai\"\ndòng"),
+          db.writes("INSERT INTO questions").stream().map(w -> w.args().get(2)).toList());
+    }
     @Test void thieuNgoacDong() { fails("BAD_REQUEST", () -> run("SINGLE,\"q,a,b,c,d,1,20,100,")); }
     @Test void rong() { fails("BAD_REQUEST", () -> sets.importCsv(user(1), 10, " ")); }
   }

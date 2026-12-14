@@ -7,6 +7,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     envDir: '../..',
+    preview: {
+      allowedHosts: ['quiz.testdemo.id.vn'],
+    },
     server: {
       port: 5173,
       // Mở cho mạng LAN để điện thoại quét mã QR vào phòng được.

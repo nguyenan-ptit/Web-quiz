@@ -503,14 +503,19 @@ export const quizSetApi = {
       const s = ownedSet(setId);
       const lines = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const errors: string[] = [];
+      const retryRows: string[] = [];
       let added = 0;
       lines.forEach((line, idx) => {
-        if (idx === 0 && line.toLowerCase().startsWith('type')) return;
+        if (idx === 0 && line.toLowerCase().startsWith('type')) {
+          retryRows.push(line);
+          return;
+        }
         const cols = line.split(',').map((c) => c.trim());
         const [type, content, ...rest] = cols;
         const correctIdx = rest.findIndex((c) => /^\d+(\|\d+)*$/.test(c));
         if (correctIdx < 0) {
           errors.push(`Dòng ${idx + 1}: thiếu cột đáp án đúng`);
+          retryRows.push(line);
           return;
         }
         const choiceTexts = rest.slice(0, correctIdx);
@@ -528,6 +533,7 @@ export const quizSetApi = {
         const err = validateQuestion(input);
         if (err) {
           errors.push(`Dòng ${idx + 1}: ${err}`);
+          retryRows.push(line);
           return;
         }
         s.questions.push({
@@ -545,7 +551,7 @@ export const quizSetApi = {
         added++;
       });
       s.updatedAt = now();
-      return { added, errors };
+      return { added, errors, retryCsv: errors.length ? retryRows.join('\n') : '' };
     });
   },
 

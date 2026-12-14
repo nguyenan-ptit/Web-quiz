@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Spinner } from './components/ui';
 import { quizSocket } from './lib/socket';
+import { mockEnabled } from './lib/runtime';
 import { useAuth } from './store/auth';
 import LoginPage from './pages/LoginPage';
 import LobbyPage from './pages/LobbyPage';
@@ -75,8 +76,8 @@ export default function App() {
         <Route path="/quiz-sets/:id/stats" element={<Guard noGuest><QuizStatsPage /></Guard>} />
         <Route path="/shared/:code" element={<SharedQuizSetPage />} />
         <Route path="/history" element={<Guard noGuest><HistoryPage /></Guard>} />
-        <Route path="/profile" element={<Guard noGuest><ProfilePage /></Guard>} />
-        <Route path="/admin" element={<Guard admin><AdminPage /></Guard>} />
+        {mockEnabled && <Route path="/profile" element={<Guard noGuest><ProfilePage /></Guard>} />}
+        {mockEnabled && <Route path="/admin" element={<Guard admin><AdminPage /></Guard>} />}
         <Route path="*" element={<div className="page narrow"><Empty title="Không tìm thấy trang" /></div>} />
       </Route>
     </Routes>

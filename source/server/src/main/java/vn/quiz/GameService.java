@@ -119,7 +119,6 @@ public class GameService {
                 where pr.status = 'ACTIVE'
                 and pr.deadline_at <= UTC_TIMESTAMP(3)
                 and g.status = 'RUNNING'
-                and g.mode = 'SELF_PACED'
                 order by pr.deadline_at, pr.id
                 """, (rs, rowNow) -> new ExpiredRound(
                         rs.getString("round_id"),
@@ -128,8 +127,13 @@ public class GameService {
                 ));
     };
     @Transactional
-    public SubmitResult timeoutRound(String roundId, boolean canOpenNext){
-        int updatedRounds = db.update("update player_rounds pr join games g on g.id = pr.game_id set pr.status = 'TIMEOUT', pr.closed_at = UTC_TIMESTAMP(3) where pr.id = ? and pr.status = 'ACTIVE' and pr.deadline_at <= UTC_TIMESTAMP(3) and g.status = 'RUNNING' and g.mode = 'SELF_PACED'", roundId);
+    public SubmitResult timeoutRound(String roundId){
+        int updatedRounds = db.update("""
+                update player_rounds pr join games g on g.id = pr.game_id
+                set pr.status = 'TIMEOUT', pr.closed_at = UTC_TIMESTAMP(3)
+                where pr.id = ? and pr.status = 'ACTIVE'
+                  and pr.deadline_at <= UTC_TIMESTAMP(3) and g.status = 'RUNNING'
+                """, roundId);
         if(updatedRounds == 0){
             return null;
         }
@@ -139,14 +143,9 @@ public class GameService {
         long gameQuestionId = ((Number)round.get("game_question_id")).longValue();
         db.update("update game_players set current_streak = 0 where id = ?", gamePlayerId);
         int totalScore = ((Number)db.queryForObject("select total_score from game_players where id = ?", Integer.class, gamePlayerId)).intValue();
-        QuestionView nextQuestion = null;
-        boolean playerFinished = false;
-        boolean gameFinished = false;
-        if(canOpenNext){
-            nextQuestion = openNextRound(gameId, gamePlayerId, gameQuestionId);
-            playerFinished = nextQuestion == null && completePlayer(gameId, gamePlayerId);
-            gameFinished = playerFinished && finishGameIfReady(gameId);
-        }
+        QuestionView nextQuestion = openNextRound(gameId, gamePlayerId, gameQuestionId);
+        boolean playerFinished = nextQuestion == null && completePlayer(gameId, gamePlayerId);
+        boolean gameFinished = playerFinished && finishGameIfReady(gameId);
         return new SubmitResult(roundId, "TIMEOUT", 0, totalScore, 0, 0, nextQuestion, playerFinished, gameFinished);
     }
     public record PlayerFinishedPayload(int totalScore, int correctCount, int questionCount){
@@ -206,7 +205,7 @@ public class GameService {
     public record GameFinishedPayload(String gameId, List<LeaderboardEntry> standings){
 
     }
-    public record GameStartedPayload(String gameId, String mode, long questionCount, long startsAt, String quizTitle){
+    public record GameStartedPayload(String gameId, String mode, long questionCount, long startsAt, String quizTitle, long hostUserId, boolean hostPlays){
 
     }
     public record QuestionView(String roundId, int index, long total, String type, String content, String imageUrl, int points, int timeLimitMs, List<Map<String, Object>> choices, long startedAt, long deadlineAt){
@@ -215,13 +214,40 @@ public class GameService {
     public record StartGameResult(GameStartedPayload gameStarted,Map<Long, QuestionView> firstQuestions){
 
     }
+    public record RunningGame(GameStartedPayload game, List<LeaderboardEntry> entries, QuestionView question) {}
+
+    @Transactional(readOnly = true)
+    public RunningGame runningGame(String roomId, long userId) {
+        var game = db.queryForObject("""
+                select id, mode, question_count, quiz_title_snapshot, started_by,
+                       exists(select 1 from game_players gp where gp.game_id = games.id and gp.user_id = games.started_by) host_plays,
+                       timestampdiff(microsecond, '1970-01-01', started_at) div 1000 starts_ms
+                from games where room_id = ? and status = 'RUNNING'
+                """, (rs, n) -> new GameStartedPayload(rs.getString("id"), rs.getString("mode"),
+                rs.getInt("question_count"), rs.getLong("starts_ms"), rs.getString("quiz_title_snapshot"),
+                rs.getLong("started_by"), rs.getBoolean("host_plays")), roomId);
+        var active = db.queryForList("""
+                select q.*, pr.id round_id,
+                       (select count(*) from player_rounds r where r.game_player_id = gp.id) - 1 round_index,
+                       timestampdiff(microsecond, '1970-01-01', pr.started_at) div 1000 starts_ms,
+                       timestampdiff(microsecond, '1970-01-01', pr.deadline_at) div 1000 deadline_ms
+                from game_players gp join player_rounds pr on pr.game_player_id = gp.id
+                join game_questions q on q.id = pr.game_question_id
+                where gp.game_id = ? and gp.user_id = ? and pr.status = 'ACTIVE'
+                """, game.gameId(), userId);
+        QuestionView question = null;
+        if (!active.isEmpty()) {
+            var row = active.get(0);
+            question = questionView(row, (String) row.get("round_id"), ((Number) row.get("round_index")).intValue(),
+                    game.questionCount(), ((Number) row.get("starts_ms")).longValue(), ((Number) row.get("deadline_ms")).longValue());
+        }
+        return new RunningGame(game, leaderboardEntries(game.gameId()), question);
+    }
     @Transactional
     public GameFinishedPayload gameStartedPayload(String roundId){
-        String gameId = (String) db.queryForObject("""
-                                                   select game_id
-                                                   from player_rounds
-                                                   where id = ?
-                                                   """, String.class, roundId);
+        return finalStandings(gameIdForRound(roundId));
+    }
+    public GameFinishedPayload finalStandings(String gameId) {
         List<LeaderboardEntry> standings = db.query("""
                                                     select gp.user_id,
                                                     gp.display_name_snapshot,
@@ -248,7 +274,7 @@ public class GameService {
         return new GameFinishedPayload(gameId, standings);
     }
     @Transactional
-    public StartGameResult startGame(String roomId, long userId){
+    public StartGameResult startGame(String roomId, long userId, boolean hostPlays){
         var room = rooms.lockRoom(roomId);
         long hostId = ((Number) room.get("host_user_id")).longValue();
         require(hostId == userId, "FORBIDDEN", "Chỉ chủ phòng được bắt đầu trận.");
@@ -292,13 +318,14 @@ public class GameService {
                 "c.position," +
                 "c.is_correct " +
                 "from game_questions gq join choices c on c.question_id = gq.source_question_id where gq.game_id = ?", gameId);
-        db.update("insert into game_players(game_id, user_id, display_name_snapshot, shuffle_seed,joined_at)" +
+        int insertedPlayers = db.update("insert into game_players(game_id, user_id, display_name_snapshot, shuffle_seed,joined_at)" +
                 "select ?," +
                 "m.user_id, " +
                 "m.display_name," +
                 "floor(rand() * 9007199254740991)," +
                 "m.joined_at " +
-                "from room_members m where m.room_id = ? and m.status = 'JOINED'", gameId, roomId);
+                "from room_members m where m.room_id = ? and m.status = 'JOINED' and (? or m.user_id <> ?)", gameId, roomId, hostPlays, hostId);
+        require(insertedPlayers > 0, "BAD_REQUEST", "Cần ít nhất một người chơi ngoài chủ phòng.");
         var players =  db.queryForList("select id, user_id, shuffle_seed from game_players where game_id = ?", gameId);
         var gameQuestions = db.queryForList("select id, time_limit_ms, type, content_snapshot, image_url, points from game_questions where game_id = ? order by position",gameId );
         require(gameQuestions.size() == questionCount, "INVALID_QUIZ_SET", "Số câu hỏi đã chụp không khớp với bộ đề. Vui lòng thử bắt đầu lại.");
@@ -322,7 +349,7 @@ public class GameService {
         String mode = (String) room.get("mode");
         long startsAt = startedAt.toInstant(ZoneOffset.UTC).toEpochMilli();
         require(updateRooms == 1, "ROOM_NOT_WAITING", "Phòng không còn ở trạng thái chờ. ");
-        GameStartedPayload gameStarted = new GameStartedPayload(gameId, mode, questionCount, startsAt, quizTitle);
+        GameStartedPayload gameStarted = new GameStartedPayload(gameId, mode, questionCount, startsAt, quizTitle, hostId, hostPlays);
         return new StartGameResult(gameStarted, firstQuestions);
     }
     private QuestionView openNextRound(String gameId, long gamePlayerId, long gameQuestionId){
@@ -355,10 +382,34 @@ public class GameService {
         int updatedPlayers = db.update("update game_players set status = 'COMPLETED', completed_at = UTC_TIMESTAMP(3) where id = ? and game_id = ? and status = 'PLAYING'", gamePlayerId, gameId);
         return updatedPlayers == 1;
     }
+    @Transactional
+    public boolean leaveGame(String roomId, String gameId, long user, Long target, boolean end) {
+        var hosts = db.queryForList("""
+                select r.host_user_id from games g join rooms r on r.id = g.room_id
+                join room_members m on m.room_id = r.id and m.user_id = ? and m.status = 'JOINED'
+                where g.id = ? and r.id = ? and r.status = 'PLAYING' and g.status = 'RUNNING' for update
+                """, Long.class, user, gameId, roomId);
+        require(!hosts.isEmpty(), "BAD_REQUEST", "Bạn không còn ở trong trận này.");
+        boolean host = hosts.get(0) == user;
+        require(host == end, "FORBIDDEN", end ? "Chỉ chủ phòng được kết thúc trận." : "Chủ phòng chỉ có thể kết thúc trận.");
+        require(target == null, "BAD_REQUEST", "Không thể chuyển quyền khi đang chơi.");
+        if (end) {
+            db.update("update player_rounds set status='CANCELLED', cancel_reason='HOST_ENDED', closed_at=UTC_TIMESTAMP(3) where game_id=? and status='ACTIVE'", gameId);
+            db.update("update game_players set status='COMPLETED', completed_at=UTC_TIMESTAMP(3), disconnected_at=null where game_id=? and status in ('PLAYING','DISCONNECTED')", gameId);
+        } else {
+            db.update("""
+                    update player_rounds pr join game_players gp on gp.id=pr.game_player_id
+                    set pr.status='CANCELLED', pr.cancel_reason='PLAYER_LEFT', pr.closed_at=UTC_TIMESTAMP(3)
+                    where gp.game_id=? and gp.user_id=? and pr.status='ACTIVE'
+                    """, gameId, user);
+            db.update("update game_players set status='LEFT', left_at=UTC_TIMESTAMP(3), disconnected_at=null, completed_at=null where game_id=? and user_id=?", gameId, user);
+            db.update("update room_members set status='LEFT', left_at=UTC_TIMESTAMP(3) where room_id=? and user_id=? and status='JOINED'", roomId, user);
+        }
+        return finishGameIfReady(gameId);
+    }
     private boolean finishGameIfReady(String gameId){
         int updatedGames = db.update("update games g set g.status = 'FINISHED', g.ended_at = UTC_TIMESTAMP(3)" +
-                "where g.id = ? and g.status = 'RUNNING' and not exists(select 1 from game_players p where p.game_id = g.id and p.status in('PLAYING', 'DISCONNECTED'))" +
-                "and exists(select 1 from game_players p where p.game_id = g.id and p.status = 'COMPLETED')", gameId);
+                "where g.id = ? and g.status = 'RUNNING' and not exists(select 1 from game_players p where p.game_id = g.id and p.status in('PLAYING', 'DISCONNECTED'))", gameId);
         if(updatedGames == 0) {
             return false;
         }
@@ -386,14 +437,25 @@ public class GameService {
         LocalDateTime deadlineAt = roundStartedAt.plus(timeLimitMs, ChronoUnit.MILLIS);
         db.update("insert into player_rounds(id, game_id, game_player_id, game_question_id, started_at, deadline_at)" +
                 "values(?, ?, ?, ?, ?,  ?)", roundId, gameId, gamePlayerId, gameQuestionId, roundStartedAt, deadlineAt);
-        var choices = db.queryForList("select id, content_snapshot content from game_choices where game_question_id = ? order by position", gameQuestionId);
+        return questionView(questionRow, roundId, index, questionCount, roundStartedAt.toInstant(ZoneOffset.UTC).toEpochMilli(),
+                deadlineAt.toInstant(ZoneOffset.UTC).toEpochMilli());
+    }
+    private QuestionView questionView(Map<String, Object> questionRow, String roundId, int index, long questionCount,
+                                      long startedAtMs, long deadlineAtMs) {
+        // The same player round is loaded again on reconnect, so its ID gives a stable shuffle.
+        var choices = db.queryForList("""
+                select c.id, c.content_snapshot content
+                from game_choices c
+                join game_questions q on q.id = c.game_question_id
+                join games g on g.id = q.game_id
+                where c.game_question_id = ?
+                order by case when g.shuffle_choices then sha2(concat(?, ':', c.id), 256) end, c.position
+                """, questionRow.get("id"), roundId);
         String type = questionRow.get("type").toString();
         String content = questionRow.get("content_snapshot").toString();
         String imageUrl = (String) questionRow.get("image_url");
         int points =( (Number) questionRow.get("points")).intValue();
-        long roundStartedAtMs = roundStartedAt.toInstant(ZoneOffset.UTC).toEpochMilli();
-        long deadlineAtMs = deadlineAt.toInstant(ZoneOffset.UTC).toEpochMilli();
-        QuestionView question = new QuestionView(roundId, index, questionCount, type, content, imageUrl, points, timeLimitMs, choices, roundStartedAtMs, deadlineAtMs);
-        return question;
+        return new QuestionView(roundId, index, questionCount, type, content, imageUrl, points,
+                ((Number) questionRow.get("time_limit_ms")).intValue(), choices, startedAtMs, deadlineAtMs);
     }
 }

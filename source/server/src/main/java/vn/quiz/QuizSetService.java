@@ -72,7 +72,7 @@ public class QuizSetService {
       double avgScore,
       List<QuestionStatDto> questions) {}
 
-  public record ImportResultDto(int added, List<String> errors) {}
+  public record ImportResultDto(int added, List<String> errors, String retryCsv) {}
 
   public record ShareDto(String shareCode) {}
 
@@ -299,7 +299,7 @@ public class QuizSetService {
     requireAccount(actor);
     return tx.execute(s -> {
       requireOwnedSet(actor.userId(), setId);
-      String current = db.queryForObject("SELECT share_code FROM quiz_sets WHERE id = ?", String.class, setId);
+      String current = db.queryForObject("SELECT share_code FROM quiz_sets WHERE id = ? FOR UPDATE", String.class, setId);
       if (current != null) return new ShareDto(current);
       for (int attempt = 0; ; attempt++) {
         String code = newShareCode();
@@ -472,12 +472,14 @@ public class QuizSetService {
 
       List<CsvRow> rows = parseCsv(csv);
       List<String> errors = new ArrayList<>();
+      List<String> retryRows = new ArrayList<>();
       int added = 0;
       int headerCols = 0;
       for (int r = 0; r < rows.size(); r++) {
         CsvRow row = rows.get(r);
         if (r == 0 && "type".equalsIgnoreCase(row.cols().get(0))) {
           headerCols = row.cols().size();
+          retryRows.add(row.source());
           continue;
         }
         try {
@@ -490,10 +492,11 @@ public class QuizSetService {
           added++;
         } catch (Problem p) {
           errors.add("Dòng " + row.line() + ": " + p.getMessage());
+          retryRows.add(row.source());
         }
       }
       if (added > 0) touchSet(setId);
-      return new ImportResultDto(added, errors);
+      return new ImportResultDto(added, errors, errors.isEmpty() ? "" : String.join("\n", retryRows));
     });
   }
 
@@ -547,7 +550,7 @@ public class QuizSetService {
         questionStats);
   }
 
-  private record CsvRow(int line, List<String> cols) {}
+  private record CsvRow(int line, List<String> cols, String source) {}
 
   /** Tách CSV theo RFC 4180: ô trong ngoặc kép được chứa dấu phẩy, xuống dòng và "" (dấu ngoặc kép). */
   private static List<CsvRow> parseCsv(String csv) {
@@ -557,6 +560,7 @@ public class QuizSetService {
     boolean quoted = false;
     int line = 1;
     int rowLine = 1;
+    int rowStart = 0;
     String text = csv.replace("\uFEFF", "").replace("\r\n", "\n").replace('\r', '\n') + "\n";
     for (int i = 0; i < text.length(); i++) {
       char ch = text.charAt(i);
@@ -577,7 +581,8 @@ public class QuizSetService {
         cols.add(cell.toString().trim());
         cell.setLength(0);
         if (ch == '\n') {
-          if (cols.stream().anyMatch(c -> !c.isEmpty())) rows.add(new CsvRow(rowLine, cols));
+          if (cols.stream().anyMatch(c -> !c.isEmpty())) rows.add(new CsvRow(rowLine, cols, text.substring(rowStart, i)));
+          rowStart = i + 1;
           cols = new ArrayList<>();
           rowLine = line;
         }

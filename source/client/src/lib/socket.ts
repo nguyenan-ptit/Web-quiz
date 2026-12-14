@@ -22,6 +22,7 @@ class QuizSocket {
   private manual = false;
   private reqSeq = 0;
   private wantJoinNav = false;
+  private answerRequest: { id: string; roundId: string } | null = null;
 
   connect(token: string) {
     if (this.token === token && this.ws && this.ws.readyState !== MockWebSocket.CLOSED) return;
@@ -33,6 +34,7 @@ class QuizSocket {
   }
 
   disconnect() {
+    this.answerRequest = null;
     this.manual = true;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     if (this.pingTimer) clearInterval(this.pingTimer);
@@ -51,7 +53,7 @@ class QuizSocket {
   }
 
   private open() {
-    useLive.setState({ status: this.attempt > 0 ? 'RECONNECTING' : 'CONNECTING', retryAt: null });
+    useLive.setState({ status: this.attempt > 0 ? 'RECONNECTING' : 'CONNECTING', gameRecovery: 'pending', retryAt: null });
     const ws = new MockWebSocket(WS_URL);
     this.ws = ws;
     ws.onopen = () => {
@@ -67,6 +69,8 @@ class QuizSocket {
     };
     ws.onclose = (ev) => {
       if (this.ws !== ws) return;
+      this.answerRequest = null;
+      useLive.setState({ pending: false });
       if (this.pingTimer) clearInterval(this.pingTimer);
       if (this.manual) return;
       if (ev.code === 4001) {
@@ -92,8 +96,12 @@ class QuizSocket {
     }
     const requestId = `c-${String(++this.reqSeq).padStart(4, '0')}`;
     const env = { ...msg, requestId };
+    if (msg.type === 'END_GAME' || msg.type === 'LEAVE_GAME' || msg.type === 'LEAVE_ROOM') {
+      useLive.setState({ pending: true, roomError: null });
+    }
     pushLog('out', msg.type, env);
     ws.send(JSON.stringify(env));
+    if (msg.type === 'SUBMIT_ANSWER') this.answerRequest = { id: requestId, roundId: msg.payload.roundId };
     return requestId;
   }
 
@@ -119,26 +127,32 @@ class QuizSocket {
   }
   leaveRoom() {
     this.send({ type: 'LEAVE_ROOM' }, true);
-    useLive.setState({ room: null, messages: [], game: null });
   }
 
   // ------------------------------------------------------------------ xử lý thông điệp server
   private handle(env: ServerEnvelope) {
     const set = useLive.setState;
+    const submitted = this.answerRequest;
+    if (submitted && env.requestId === submitted.id) {
+      this.answerRequest = null;
+      if (env.type === 'ERROR' && useLive.getState().game?.question?.roundId === submitted.roundId) {
+        this.send({ type: 'RESUME' }, true);
+      }
+    }
     const patchGame = (fn: (g: GameView) => Partial<GameView>) =>
       set((s) => (s.game ? { game: { ...s.game, ...fn(s.game) } } : {}));
 
     switch (env.type) {
       case 'AUTH_OK': {
-        set({ status: 'OPEN', me: env.payload.user, serverOffset: env.serverTime - Date.now() });
+        set({ status: 'OPEN', me: env.payload.user, serverOffset: env.serverTime - Date.now(),
+          gameRecovery: env.payload.gameId ? 'pending' : 'ready' });
         const { gameId, roomCode } = env.payload;
         if (gameId) this.send({ type: 'RESUME' }, true);
         else if (roomCode) this.send({ type: 'JOIN_ROOM', payload: { roomCode } }, true);
         if (useLive.getState().lobbyWanted) this.send({ type: 'LOBBY_SUBSCRIBE' }, true);
         if (!gameId && useLive.getState().game && !useLive.getState().game?.standings) {
-          // từng ở trong trận nhưng server không còn giữ chỗ (quá 30 giây)
           set({ game: null });
-          notify('Bạn đã bị đánh dấu rời trận do mất kết nối quá 30 giây', 'error');
+          notify('Bạn không còn trong trận đang diễn ra.', 'error');
         }
         return;
       }
@@ -175,6 +189,7 @@ class QuizSocket {
         set({
           game: {
             gameId: p.gameId,
+            isSpectator: useLive.getState().me?.id === p.hostUserId && !p.hostPlays,
             mode: p.mode,
             quizTitle: p.quizTitle,
             questionCount: p.questionCount,
@@ -224,7 +239,7 @@ class QuizSocket {
         if (userId === useLive.getState().me?.id) return;
         const text =
           status === 'DISCONNECTED'
-            ? `${displayName} mất kết nối, chờ quay lại trong 30 giây`
+            ? `${displayName} đã mất kết nối`
             : status === 'RECONNECTED'
               ? `${displayName} đã kết nối lại`
               : `${displayName} đã rời trận`;
@@ -237,14 +252,16 @@ class QuizSocket {
       case 'GAME_STATE': {
         const p = env.payload;
         set((s) => ({
+          gameRecovery: 'ready',
           game: {
             gameId: p.gameId,
+            isSpectator: p.isSpectator,
             mode: p.mode,
             quizTitle: p.quizTitle,
             questionCount: p.questionCount,
             startsAt: null,
             question: p.question,
-            answer: s.game?.answer && p.question && s.game.answer.roundId === p.question.roundId ? s.game.answer : null,
+            answer: s.game?.answer && !s.game.answer.pending && s.game.answer.roundId === p.question?.roundId ? s.game.answer : null,
             liveResult: null,
             totalScore: p.totalScore,
             leaderboard: p.leaderboard,
@@ -259,12 +276,18 @@ class QuizSocket {
       }
       case 'GAME_FINISHED':
         patchGame(() => ({ standings: env.payload.standings, question: null }));
-        navigateTo(`/games/${env.payload.gameId}/result`);
+        set({ pending: false });
+        return;
+      case 'ROOM_LEFT':
+        set({ pending: false, game: null, room: null, messages: [] });
+        navigateTo('/lobby');
         return;
       case 'SESSION_REPLACED':
         useLive.setState({ status: 'REPLACED' });
         return;
       case 'ERROR':
+        set({ pending: false, roomError: env.payload.message });
+        if (useLive.getState().gameRecovery === 'pending') set({ gameRecovery: 'failed' });
         this.wantJoinNav = false;
         notify(`${env.payload.message} (${env.payload.code})`, 'error');
         return;

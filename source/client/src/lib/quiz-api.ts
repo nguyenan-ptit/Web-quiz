@@ -85,7 +85,7 @@ export const quizSetApi: typeof mockQuizSetApi = mockEnabled
         apiFetch<QuizSet>(`/api/questions/${questionId}/move`, { method: 'PATCH', body: { dir } }),
 
       importCsv: (setId: number, csv: string) =>
-        apiFetch<{ added: number; errors: string[] }>(`/api/quiz-sets/${setId}/import`, {
+        apiFetch<{ added: number; errors: string[]; retryCsv: string }>(`/api/quiz-sets/${setId}/import`, {
           method: 'POST',
           body: { csv },
         }),

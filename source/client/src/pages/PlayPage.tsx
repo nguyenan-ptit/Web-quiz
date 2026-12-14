@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { quizSocket } from '../lib/socket';
 import { MODE_LABEL, PLAYER_STATUS_LABEL, QTYPE_LABEL } from '../lib/format';
 import { useAuth } from '../store/auth';
 import { serverNow, useLive, type GameView } from '../store/live';
 import type { LeaderboardEntry, QuestionView } from '../types';
-import { Avatar, Empty, Kbd, Modal, useNow } from '../components/ui';
+import { Avatar, Empty, Kbd, Modal, Spinner, useNow } from '../components/ui';
 import { Icon } from '../components/icons';
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -14,11 +14,21 @@ export default function PlayPage() {
   const game = useLive((s) => s.game);
   const room = useLive((s) => s.room);
   const status = useLive((s) => s.status);
+  const recovery = useLive((s) => s.gameRecovery);
   const me = useAuth((s) => s.user)!;
-  const navigate = useNavigate();
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  const pending = useLive(s => s.pending);
+  const roomError = useLive(s => s.roomError);
+  const [confirmLeave, setConfirmLeave] = useState<'leave' | 'end' | null>(null);
+  const exitAction = room?.hostUserId === me.id ? 'end' : 'leave';
 
   if (!game) {
+    if (status === 'CLOSED' || status === 'REPLACED') return null; // Layout hiển thị cách kết nối lại.
+    if (recovery === 'failed' && status !== 'RECONNECTING') {
+      return <Empty title="Không thể khôi phục trận" action={
+        <button className="btn" onClick={() => quizSocket.reconnectNow()}>Thử lại</button>
+      } />;
+    }
+    if (status !== 'OPEN' || recovery !== 'ready') return <Spinner label="Đang khôi phục trận…" />;
     return (
       <div className="page narrow">
         <Empty
@@ -42,8 +52,8 @@ export default function PlayPage() {
     return <FinalStandings game={game} standings={game.standings} meId={me.id} roomCode={room?.roomCode ?? null} />;
   }
   const leave = () => {
-    quizSocket.leaveRoom();
-    navigate('/lobby');
+    quizSocket.send({ type: confirmLeave === 'end' ? 'END_GAME' : 'LEAVE_GAME',
+      payload: { gameId: game.gameId } });
   };
 
   return (
@@ -56,72 +66,131 @@ export default function PlayPage() {
           <h1 className="play-title">{game.quizTitle}</h1>
         </div>
         <div className="play-head-right">
-          <div className="scoreboard" aria-live="polite">
-            <span className="scoreboard-label">Điểm</span>
-            <span className="scoreboard-value num">{game.totalScore}</span>
-          </div>
-          <button className="btn btn-quiet" onClick={() => setConfirmLeave(true)}>
-            Rời trận
+            {!game.isSpectator && (
+                <div className="scoreboard" aria-live="polite">
+                    <span className="scoreboard-label">Điểm</span>
+                    <span className="scoreboard-value num">{game.totalScore}</span>
+                </div>
+            )}
+          <button className={exitAction === 'end' ? 'btn btn-danger' : 'btn btn-quiet'}
+            disabled={pending || !room || status !== 'OPEN'} onClick={() => {
+              useLive.setState({ roomError: null });
+              setConfirmLeave(exitAction);
+            }}>
+            {exitAction === 'end' ? 'Kết thúc trận' : 'Rời trận'}
           </button>
         </div>
       </header>
 
-      <Progress game={game} />
-
-      <div className="play-grid">
-        <section className="play-main" aria-label="Câu hỏi">
-          {status === 'RECONNECTING' && (
-            <div className="reconnect-overlay" role="alert">
-              <Icon name="wifiOff" size={28} />
-              <h2>Mất kết nối</h2>
-              <p>Đang kết nối lại… Đồng hồ của câu hiện tại vẫn chạy trên server. Bạn có 30 giây để quay lại trước khi bị tính là rời trận.</p>
-            </div>
-          )}
-          <Stage game={game} />
-        </section>
-        <aside className="panel play-side" aria-labelledby="lb-h">
-          <div className="panel-head">
-            <h2 id="lb-h" className="panel-title">
-              Bảng xếp hạng
-            </h2>
-            <span className="live-tag">trực tiếp</span>
+      {game.isSpectator ? (
+        <SpectatorStandings game={game} meId={me.id} reconnecting={status === 'RECONNECTING'} />
+      ) : (
+        <>
+          <Progress game={game} />
+          <div className="play-grid">
+            <section className="play-main" aria-label="Câu hỏi">
+              {status === 'RECONNECTING' && (
+                <div className="reconnect-overlay" role="alert">
+                  <Icon name="wifiOff" size={28} />
+                  <h2>Mất kết nối</h2>
+                  <p>Đang kết nối lại… Khi câu hỏi hết giờ, trận sẽ tự chuyển sang câu tiếp theo.</p>
+                </div>
+              )}
+              <Stage game={game} />
+            </section>
+            <aside className="panel play-side" aria-labelledby="lb-h">
+              <div className="panel-head">
+                <h2 id="lb-h" className="panel-title">Bảng xếp hạng</h2>
+                <span className="live-tag">trực tiếp</span>
+              </div>
+              <Leaderboard entries={game.leaderboard} meId={me.id} total={game.questionCount} />
+            </aside>
           </div>
-          <Leaderboard entries={game.leaderboard} meId={me.id} total={game.questionCount} />
-        </aside>
-      </div>
+        </>
+      )}
 
       {confirmLeave && (
         <Modal
-          title="Rời trận?"
-          onClose={() => setConfirmLeave(false)}
+          title={confirmLeave === 'end' ? 'Kết thúc trận?' : 'Rời trận?'}
+          onClose={() => { if (!pending) setConfirmLeave(null); }}
           footer={
             <>
-              <button className="btn btn-quiet" onClick={() => setConfirmLeave(false)}>
-                Ở lại
+              <button className="btn btn-quiet" disabled={pending} onClick={() => setConfirmLeave(null)}>
+                Tiếp tục trận
               </button>
-              <button className="btn btn-danger" onClick={leave}>
-                Rời trận
+              <button className="btn btn-danger" disabled={pending || status !== 'OPEN'} onClick={leave}>
+                {pending ? 'Đang xử lý…' : confirmLeave === 'end' ? 'Kết thúc trận' : 'Rời trận'}
               </button>
             </>
           }
         >
-          <p>Bạn sẽ bị đánh dấu rời trận và không quay lại được. Điểm đã đạt vẫn được tính hạng.</p>
+          {confirmLeave === 'end'
+            ? <p>Trận sẽ kết thúc ngay. Tất cả người chơi, kể cả người đang mất kết nối, sẽ được xếp hạng theo điểm hiện tại.</p>
+            : <p>Điểm hiện tại của bạn vẫn được tính vào bảng xếp hạng. Sau khi rời, bạn sẽ không thể vào lại trận này.</p>}
+          {roomError && <p className="field-error" role="alert">{roomError}</p>}
         </Modal>
       )}
     </div>
   );
 }
 
-const PLACE = ['Nhất', 'Nhì', 'Ba'];
+const MEDALS = ['🥇', '🥈', '🥉'];
+
+function Podium({ entries, meId }: { entries: LeaderboardEntry[]; meId: number }) {
+  if (!entries.length) return null;
+  const top = entries.slice(0, 3);
+  const order = top.length === 3 ? [top[1], top[0], top[2]] : top;
+  return (
+    <ol className="podium" aria-label="Ba người dẫn đầu" style={{ gridTemplateColumns: `repeat(${top.length}, minmax(0, 180px))` }}>
+      {order.map((e) => (
+        <li key={e.userId} className={`podium-step podium-${e.rank} ${e.userId === meId ? 'is-me' : ''}`}>
+          <Avatar name={e.displayName} id={e.userId} size={e.rank === 1 ? 56 : 44} />
+          <div className="podium-name truncate">
+            {e.displayName}
+            {e.userId === meId && <span className="muted"> (bạn)</span>}
+          </div>
+          <div className="podium-score num">{e.totalScore}</div>
+          <div className="podium-block">
+            <span className="podium-place">
+              <span aria-hidden="true">{MEDALS[e.rank - 1]} </span>
+              {entries.some(other => other.userId !== e.userId && other.rank === e.rank) ? 'Đồng hạng' : 'Hạng'} {e.rank}
+            </span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function SpectatorStandings({ game, meId, reconnecting }: { game: GameView; meId: number; reconnecting: boolean }) {
+  const ranked = [...game.leaderboard].sort((a, b) => a.rank - b.rank);
+  const remaining = ranked.slice(3);
+
+  return (
+    <section className="final-page spectator-standings" aria-labelledby="spectator-lb">
+      <div className="panel">
+        <div className="panel-head">
+          <h2 id="spectator-lb" className="panel-title">Bảng xếp hạng</h2>
+          {reconnecting ? <span className="muted small" role="status">Đang kết nối lại…</span> : <span className="live-tag">trực tiếp</span>}
+        </div>
+        {ranked.length ? <Podium entries={ranked} meId={meId} /> : <p className="muted small">Chưa có dữ liệu xếp hạng.</p>}
+      </div>
+      {remaining.length > 0 && (
+        <section className="panel" aria-labelledby="spectator-rest">
+          <div className="panel-head">
+            <h3 id="spectator-rest" className="panel-title">Các hạng tiếp theo</h3>
+          </div>
+          <Leaderboard entries={remaining} meId={meId} total={game.questionCount} />
+        </section>
+      )}
+    </section>
+  );
+}
 
 /** Bảng xếp hạng chung cuộc của trận: bục top 3, kết quả của bạn và toàn bộ người chơi. */
 function FinalStandings({ game, standings, meId, roomCode }: { game: GameView; standings: LeaderboardEntry[]; meId: number; roomCode: string | null }) {
+  const pending = useLive(s => s.pending || s.status !== 'OPEN');
   const mine = standings.find((e) => e.userId === meId);
-  const podium = standings.filter((e) => e.rank <= 3).slice(0, 3);
-  // Thứ tự hiển thị bục: Nhì – Nhất – Ba
-  const order = [podium.find((e) => e.rank === 2), podium.find((e) => e.rank === 1), podium.find((e) => e.rank === 3)].filter(
-    (e): e is LeaderboardEntry => !!e,
-  );
   return (
     <div className="page narrow final-page">
       <header className="final-head">
@@ -131,23 +200,7 @@ function FinalStandings({ game, standings, meId, roomCode }: { game: GameView; s
         <h1 className="play-title">{game.quizTitle}</h1>
       </header>
 
-      {order.length > 0 && (
-        <ol className="podium" aria-label="Ba người dẫn đầu" style={{ gridTemplateColumns: `repeat(${order.length}, minmax(0, 180px))` }}>
-          {order.map((e) => (
-            <li key={e.userId} className={`podium-step podium-${e.rank} ${e.userId === meId ? 'is-me' : ''}`}>
-              <Avatar name={e.displayName} id={e.userId} size={e.rank === 1 ? 56 : 44} />
-              <div className="podium-name truncate">
-                {e.displayName}
-                {e.userId === meId && <span className="muted"> (bạn)</span>}
-              </div>
-              <div className="podium-score num">{e.totalScore}</div>
-              <div className="podium-block">
-                <span className="podium-place">{PLACE[e.rank - 1]}</span>
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
+      <Podium entries={standings} meId={meId} />
 
       {mine && (
         <section className="panel final-mine" aria-label="Kết quả của bạn">
@@ -184,14 +237,13 @@ function FinalStandings({ game, standings, meId, roomCode }: { game: GameView; s
 
       <div className="final-actions">
         {roomCode ? (
-          <Link className="btn btn-primary" to={`/rooms/${roomCode}`}>
-            Về phòng chờ
-          </Link>
+          <button className="btn btn-primary" disabled={pending} onClick={() => void quizSocket.leaveRoom()}>Về sảnh</button>
         ) : (
           <Link className="btn btn-primary" to="/lobby">
             Về sảnh
           </Link>
         )}
+        {roomCode && <Link className="btn" to={`/rooms/${roomCode}`}>Về phòng chờ</Link>}
         <Link className="btn" to={`/games/${game.gameId}/result`}>
           Xem lại từng câu
         </Link>
@@ -262,11 +314,13 @@ function QuestionSheet({ game, q }: { game: GameView; q: QuestionView }) {
   const shownMs = closed && frozen?.round === q.roundId ? frozen.ms : remaining;
 
   const submit = (ids: number[]) => {
-    if (locked || ids.length === 0) return;
+    const current = useLive.getState().game;
+    if (locked || ids.length === 0 || current?.question?.roundId !== q.roundId
+        || current.answer?.roundId === q.roundId || serverNow() >= q.deadlineAt) return;
+    if (!quizSocket.send({ type: 'SUBMIT_ANSWER', payload: { roundId: q.roundId, choiceIds: ids } })) return;
     useLive.setState((s) => ({
       game: s.game && { ...s.game, answer: { roundId: q.roundId, choiceIds: ids, pending: true, result: null, score: 0, bonus: 0, streak: 0 } },
     }));
-    quizSocket.send({ type: 'SUBMIT_ANSWER', payload: { roundId: q.roundId, choiceIds: ids } });
   };
 
   const onChoice = (id: number) => {
@@ -417,8 +471,8 @@ function Feedback({ game, q, remaining }: { game: GameView; q: QuestionView; rem
     );
   if (game.mode === 'LIVE')
     return (
-      <div className="verdict pending" role="status">
-        <span className="spinner" aria-hidden="true" /> Đã ghi nhận. Chờ mọi người trả lời hoặc hết giờ…
+      <div className="verdict" role="status">
+        {answer.result === 'TIMEOUT' ? 'Hết giờ' : 'Đã ghi nhận câu trả lời.'}
       </div>
     );
   return (

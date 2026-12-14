@@ -131,13 +131,13 @@ class RoomServiceTest {
   @Nested @DisplayName("Người 3 - Cấu hình trận (BR06)") class CauHinh {
     @BeforeEach void sets() { db.on("From quiz_sets", List.of("De")); }
     @Test void thanhCong() {
-      rooms.updateConfig(1, "R", 10, 30_000);
-      assertEquals(List.of(10L, 30_000, "R"), db.writes("update rooms").get(0).args());
+      rooms.updateConfig(1, "R", 10, 30_000, false);
+      assertEquals(List.of(10L, 30_000, false, "R"), db.writes("update rooms").get(0).args());
     }
-    @Test void chiChuPhong() { fails("FORBIDDEN", () -> rooms.updateConfig(2, "R", 10, 30_000)); }
-    @Test void boDeKhongDungDuoc() { db.on("From quiz_sets", List.of()); fails("INVALID_QUIZ_SET", () -> rooms.updateConfig(1, "R", 10, 30_000)); }
-    @ParameterizedTest @ValueSource(ints = {5_000, 300_000}) void bienHopLe(int ms) { assertDoesNotThrow(() -> rooms.updateConfig(1, "R", 10, ms)); }
-    @ParameterizedTest @ValueSource(ints = {0, -1, 4_999, 300_001}) void thoiGianSai(int ms) { fails("BAD_REQUEST", () -> rooms.updateConfig(1, "R", 10, ms)); }
+    @Test void chiChuPhong() { fails("FORBIDDEN", () -> rooms.updateConfig(2, "R", 10, 30_000, false)); }
+    @Test void boDeKhongDungDuoc() { db.on("From quiz_sets", List.of()); fails("INVALID_QUIZ_SET", () -> rooms.updateConfig(1, "R", 10, 30_000, false)); }
+    @ParameterizedTest @ValueSource(ints = {5_000, 300_000}) void bienHopLe(int ms) { assertDoesNotThrow(() -> rooms.updateConfig(1, "R", 10, ms, null)); }
+    @ParameterizedTest @ValueSource(ints = {0, -1, 4_999, 300_001}) void thoiGianSai(int ms) { fails("BAD_REQUEST", () -> rooms.updateConfig(1, "R", 10, ms, null)); }
   }
 
   @Test void maPhong() {

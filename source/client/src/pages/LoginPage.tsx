@@ -13,7 +13,7 @@ const finePointer = typeof window !== 'undefined' && window.matchMedia?.('(point
 
 const FEATURES = mockEnabled ? [
   ['Hai chế độ chơi', 'Tiến độ riêng cho từng người, hoặc đồng bộ cả phòng cùng một câu.'],
-  ['Không sợ rớt mạng', 'Mất kết nối giữa trận vẫn quay lại được trong 30 giây, giữ nguyên thời hạn.'],
+  ['Không sợ rớt mạng', 'Nếu mất kết nối, bạn có thể quay lại khi trận còn diễn ra. Thời gian mỗi câu vẫn tiếp tục chạy.'],
   ['Tự soạn bộ đề', 'Một đáp án, nhiều đáp án, đúng/sai; thời gian và điểm riêng cho từng câu.'],
 ] : [
   ['Tham gia bằng tên', 'Chọn tên hiển thị và nhập mã 6 ký tự để vào phòng của bạn bè.'],

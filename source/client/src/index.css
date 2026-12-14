@@ -2465,6 +2465,10 @@ a.set-title:hover {
   flex-direction: column;
   gap: 20px;
 }
+.spectator-standings {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
 .podium {
   list-style: none;
   margin: 8px 0 0;
@@ -2501,9 +2505,9 @@ a.set-title:hover {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--sheet);
 }
-.podium-1 .podium-block { height: 112px; background: color-mix(in srgb, var(--accent, #6d5efc) 16%, var(--sheet)); }
-.podium-2 .podium-block { height: 80px; }
-.podium-3 .podium-block { height: 56px; }
+.podium-1 .podium-block { height: 112px; background: color-mix(in srgb, #d9a827 40%, var(--sheet)); }
+.podium-2 .podium-block { height: 80px; background: color-mix(in srgb, #99a5b4 40%, var(--sheet)); }
+.podium-3 .podium-block { height: 56px; background: color-mix(in srgb, #b97843 40%, var(--sheet)); }
 .podium-place {
   font-family: var(--font-mono);
   font-size: 0.74rem;

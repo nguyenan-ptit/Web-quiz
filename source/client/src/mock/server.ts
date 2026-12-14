@@ -30,7 +30,6 @@ type Timer = ReturnType<typeof setTimeout>;
 const LATENCY_MS = 60; // độ trễ mạng giả lập mỗi chiều
 const AUTH_TIMEOUT_MS = 5000; // AUTH phải đến trong 5 giây
 const IDLE_TIMEOUT_MS = 30000; // BR20: im lặng quá 30 giây thì đóng
-const RECONNECT_GRACE_MS = 30000; // BR18: chờ kết nối lại 30 giây
 const LIVE_RESULT_MS = 5000; // BR15: 5 giây giữa hai câu ở chế độ đồng bộ
 const START_COUNTDOWN_MS = 3000;
 const FEEDBACK_GAP_MS = 1500; // mock: dừng ngắn để người chơi thấy kết quả câu trước
@@ -59,7 +58,6 @@ interface PlayerRt {
   order: number[]; // thứ tự câu (index trong game.questions)
   pos: number;
   timers: Timer[];
-  waitingResume: boolean;
 }
 
 interface Runner {
@@ -82,7 +80,6 @@ class MockServer {
   private networkDown = false;
   private roomTimers = new Map<string, Timer[]>();
   private runners = new Map<string, Runner>();
-  private graceTimers = new Map<number, Timer>();
   private lobbyTimer: ReturnType<typeof setInterval> | null = null;
   private idleTimer: ReturnType<typeof setInterval> | null = null;
   private autoStarted = new Set<string>();
@@ -141,7 +138,6 @@ class MockServer {
     if (this.conn === conn) this.conn = null;
     this.stopLobbySim();
     if (conn.userId == null) return;
-    // Mất kết nối giữa trận → chờ kết nối lại 30 giây (BR18)
     for (const r of this.runners.values()) {
       const p = r.game.players.find((x) => x.userId === conn.userId);
       if (p && p.status === 'PLAYING') {
@@ -151,14 +147,6 @@ class MockServer {
           payload: { userId: p.userId, displayName: p.displayName, status: 'DISCONNECTED' },
         });
         this.broadcastLeaderboard(r);
-        const uid = p.userId;
-        this.graceTimers.set(
-          uid,
-          setTimeout(() => {
-            this.graceTimers.delete(uid);
-            if (p.status === 'DISCONNECTED') this.leaveGame(r, p);
-          }, RECONNECT_GRACE_MS),
-        );
       }
     }
   }
@@ -216,7 +204,7 @@ class MockServer {
   }
 
   private toGame(r: Runner, msg: ServerMessage) {
-    r.game.players.filter((p) => p.status !== 'LEFT').forEach((p) => this.toUser(p.userId, msg));
+    this.toRoom(r.room, msg);
   }
 
   // ============================================================ định tuyến theo type
@@ -256,8 +244,35 @@ class MockServer {
         return this.createRoom(conn, rid, msg.payload);
       case 'JOIN_ROOM':
         return this.joinRoom(conn, rid, msg.payload.roomCode, msg.payload.password);
-      case 'LEAVE_ROOM':
-        return this.leaveRoom(conn.userId!);
+      case 'LEAVE_GAME':
+      case 'END_GAME': {
+        const user = conn.userId!;
+        const room = this.roomOf(user);
+        const runner = this.runners.get(msg.payload.gameId);
+        if (!room || !runner || runner.room.id !== room.id) throw new WsError('BAD_REQUEST', 'Bạn không còn ở trong trận này.');
+        const end = msg.type === 'END_GAME';
+        const target = msg.payload.targetUserId;
+        if (room.hostUserId === user) {
+          if (end) {
+            if (target !== undefined) throw new WsError('BAD_REQUEST', 'Lệnh kết thúc trận không nhận người tiếp quản.');
+            for (const round of runner.game.rounds) if (round.status === 'ACTIVE') round.status = 'CANCELLED';
+            this.finishLive(runner);
+            return;
+          }
+          throw new WsError('FORBIDDEN', 'Chủ phòng chỉ có thể kết thúc trận.');
+        } else if (end || target !== undefined) throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được thực hiện thao tác này.');
+        this.leaveRoom(user);
+        this.reply(conn, rid, { type: 'ROOM_LEFT', payload: { roomId: room.id } });
+        return;
+      }
+      case 'LEAVE_ROOM': {
+        const room = this.roomOf(conn.userId!);
+        if (!room) throw new WsError('ROOM_NOT_FOUND', 'Bạn không ở trong phòng nào.');
+        if (room.status === 'PLAYING') throw new WsError('ROOM_NOT_WAITING', 'Phòng đang chơi.');
+        this.leaveRoom(conn.userId!);
+        this.reply(conn, rid, { type: 'ROOM_LEFT', payload: { roomId: room.id } });
+        return;
+      }
       case 'UPDATE_ROOM_CONFIG':
         return this.updateConfig(conn, msg.payload);
       case 'KICK_MEMBER':
@@ -269,7 +284,7 @@ class MockServer {
       case 'START_GAME': {
         const room = this.roomOf(conn.userId!);
         if (!room) throw new WsError('ROOM_NOT_FOUND', 'Bạn không ở trong phòng nào');
-        return this.startGame(room, conn.userId!);
+        return this.startGame(room, conn.userId!, msg.payload?.hostPlays ?? false);
       }
       case 'SUBMIT_ANSWER': {
         const r = this.runnerOf(conn.userId!);
@@ -291,6 +306,7 @@ class MockServer {
   private runnerOf(userId: number): Runner | undefined {
     for (const r of this.runners.values()) {
       const p = r.game.players.find((x) => x.userId === userId);
+      if (r.room.hostUserId === userId) return r;
       if (p && (p.status === 'PLAYING' || p.status === 'DISCONNECTED' || p.status === 'COMPLETED')) return r;
     }
     return undefined;
@@ -391,7 +407,7 @@ class MockServer {
     if (!room) return;
     const r = [...this.runners.values()].find((x) => x.room.id === room.id);
     const p = r?.game.players.find((x) => x.userId === userId);
-    if (r && p && (p.status === 'PLAYING' || p.status === 'DISCONNECTED')) this.leaveGame(r, p);
+    if (r && p && p.status !== 'LEFT') this.leaveGame(r, p);
     this.memberLeaves(room, userId);
     this.stopRoomSim(room);
   }
@@ -643,14 +659,14 @@ class MockServer {
   }
 
   // ============================================================ trận
-  private startGame(room: Room, starterId: number) {
+  private startGame(room: Room, starterId: number, hostPlays = true) {
     if (room.hostUserId !== starterId) throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được bắt đầu');
     if (room.status !== 'WAITING') throw new WsError('ROOM_NOT_WAITING', 'Phòng không ở trạng thái chờ');
     if (this.runners.size && [...this.runners.values()].some((r) => r.room.id === room.id))
       throw new WsError('ROOM_NOT_WAITING', 'Phòng đã có trận đang chạy');
     const set = db.quizSets.find((s) => s.id === room.quizSetId && !s.deletedAt);
     if (!set || set.questions.length === 0) throw new WsError('INVALID_QUIZ_SET', 'Hãy chọn một bộ đề có ít nhất 1 câu');
-    const members = room.members.filter((m) => m.status === 'JOINED');
+    const members = room.members.filter((m) => m.status === 'JOINED' && (hostPlays || m.userId !== starterId));
     if (members.length < 1) throw new WsError('BAD_REQUEST', 'Phòng chưa có người chơi nào');
 
     // Chụp bộ đề: game_questions / game_choices có id riêng
@@ -708,7 +724,6 @@ class MockServer {
         order: room.shuffleQuestions && room.mode === 'SELF_PACED' ? seededShuffle(indices, p.shuffleSeed) : indices,
         pos: 0,
         timers: [],
-        waitingResume: false,
       });
     }
     this.runners.set(game.id, r);
@@ -716,7 +731,7 @@ class MockServer {
     const startsAt = Date.now() + START_COUNTDOWN_MS;
     this.toGame(r, {
       type: 'GAME_STARTED',
-      payload: { gameId: game.id, mode: game.mode, questionCount: questions.length, startsAt, quizTitle: game.quizTitleSnapshot },
+      payload: { gameId: game.id, mode: game.mode, questionCount: questions.length, startsAt, hostUserId: starterId, hostPlays, quizTitle: game.quizTitleSnapshot },
     });
     this.roomUpdated(room);
     this.broadcastLeaderboard(r);
@@ -750,7 +765,7 @@ class MockServer {
   private questionView(r: Runner, p: GamePlayer, round: PlayerRound, index: number): QuestionView {
     const q = r.game.questions.find((x) => x.id === round.gameQuestionId)!;
     let choices = q.choices.slice().sort((a, b) => a.position - b.position);
-    if (r.game.shuffleChoices && q.type !== 'TRUE_FALSE') choices = seededShuffle(choices, p.shuffleSeed + q.id);
+    if (r.game.shuffleChoices) choices = seededShuffle(choices, p.shuffleSeed + q.id);
     return {
       roundId: round.id,
       index,
@@ -867,11 +882,7 @@ class MockServer {
   private openNext(r: Runner, p: GamePlayer) {
     if (r.game.status !== 'RUNNING') return;
     const rt = r.rt.get(p.id)!;
-    if (p.status === 'DISCONNECTED') {
-      rt.waitingResume = true; // BR18: không mở lượt mới cho đến khi quay lại
-      return;
-    }
-    if (p.status !== 'PLAYING') return;
+    if (p.status !== 'PLAYING' && p.status !== 'DISCONNECTED') return;
     if (rt.pos >= rt.order.length) return this.completePlayer(r, p);
     const q = r.game.questions[rt.order[rt.pos]];
     const round = this.createRound(r, p, q, Date.now() + q.timeLimitMs);
@@ -963,9 +974,6 @@ class MockServer {
     const rt = r.rt.get(p.id)!;
     rt.timers.forEach(clearTimeout);
     rt.timers = [];
-    const g = this.graceTimers.get(p.userId);
-    if (g) clearTimeout(g);
-    this.graceTimers.delete(p.userId);
     p.status = 'LEFT';
     r.game.rounds.filter((x) => x.gamePlayerId === p.id && x.status === 'ACTIVE').forEach((x) => (x.status = 'CANCELLED'));
     this.toGame(r, { type: 'PLAYER_CONNECTION_CHANGED', payload: { userId: p.userId, displayName: p.displayName, status: 'LEFT' } });
@@ -983,9 +991,8 @@ class MockServer {
     r.timers.forEach(clearTimeout);
     if (r.liveTimer) clearTimeout(r.liveTimer);
     r.rt.forEach((x) => x.timers.forEach(clearTimeout));
-    const anyCompleted = game.players.some((p) => p.status === 'COMPLETED');
-    game.status = anyCompleted ? 'FINISHED' : 'CANCELLED';
-    game.cancelReason = anyCompleted ? null : 'Mọi người rời trận trước khi có ai hoàn thành';
+    game.status = 'FINISHED';
+    game.cancelReason = null;
     game.endedAt = nowIso();
     assignRanks(game.players);
     this.runners.delete(game.id);
@@ -1014,17 +1021,13 @@ class MockServer {
     const userId = conn.userId!;
     const r = this.runnerOf(userId);
     const p = r?.game.players.find((x) => x.userId === userId);
-    if (!r || !p) throw new WsError('BAD_REQUEST', 'Bạn không còn trong trận nào (có thể đã quá 30 giây)');
-    if (p.status === 'DISCONNECTED') {
+    if (!r) throw new WsError('BAD_REQUEST', 'Bạn không còn trong trận nào');
+    if (p?.status === 'DISCONNECTED') {
       p.status = 'PLAYING';
-      const g = this.graceTimers.get(userId);
-      if (g) clearTimeout(g);
-      this.graceTimers.delete(userId);
       this.toGame(r, { type: 'PLAYER_CONNECTION_CHANGED', payload: { userId, displayName: p.displayName, status: 'RECONNECTED' } });
     }
-    const rt = r.rt.get(p.id)!;
-    const active = r.game.rounds.find((x) => x.gamePlayerId === p.id && x.status === 'ACTIVE');
-    const index = r.game.mode === 'LIVE' ? r.liveIndex : rt.pos;
+    const active = p && r.game.rounds.find(x => x.gamePlayerId === p.id && x.status === 'ACTIVE');
+    const index = r.game.mode === 'LIVE' ? r.liveIndex : (p ? r.rt.get(p.id)!.pos : 0);
     this.reply(conn, rid, {
       type: 'GAME_STATE',
       payload: {
@@ -1033,16 +1036,13 @@ class MockServer {
         quizTitle: r.game.quizTitleSnapshot,
         questionCount: r.game.questions.length,
         question: active ? this.questionView(r, p, active, index) : null, // thời hạn cũ
-        totalScore: p.totalScore,
-        finished: p.status === 'COMPLETED',
+        totalScore: p?.totalScore ?? 0,
+        finished: p?.status === 'COMPLETED',
+        isSpectator: !p,
         leaderboard: this.leaderboard(r),
       },
     });
     this.broadcastLeaderboard(r);
-    if (r.game.mode === 'SELF_PACED' && rt.waitingResume) {
-      rt.waitingResume = false;
-      this.openNext(r, p);
-    }
   }
 
   // ============================================================ công cụ demo

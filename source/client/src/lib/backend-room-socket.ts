@@ -10,7 +10,7 @@ function toRoom(room: WireRoom): Room {
     ...room, id: room.roomId, roomVersion: room.roomVersion,
     status: room.status as Room['status'], visibility: room.visibility as Room['visibility'],
     quizSetId: room.quizSetId, mode: 'SELF_PACED', questionTimeMs: room.questionTimeMs,
-    shuffleQuestions: true, shuffleChoices: true, streakBonus: false, createdAt: '',
+    shuffleQuestions: true, streakBonus: false, createdAt: '',
     members: room.members.map((member) => ({ ...member, status: 'JOINED', joinedAt: '' })),
   };
 }
@@ -45,7 +45,11 @@ export class BackendRoomSocket {
       if (state.message && state.message !== this.lastMessage) notify(state.message, 'info');
       this.lastMessage = state.message;
       // Leave/kick/closed is acknowledged before navigating away.
-      if (previous && !state.room && ['ROOM_LEFT', 'ROOM_CLOSED', 'MEMBER_KICKED'].includes(this.lastEvent)) navigateTo('/lobby');
+      if (previous && !state.room && ['ROOM_LEFT', 'ROOM_CLOSED', 'MEMBER_KICKED'].includes(this.lastEvent)) {
+        if (this.lastEvent === 'ROOM_CLOSED' && useLive.getState().game?.standings) return;
+        useLive.setState({ game: null });
+        navigateTo('/lobby');
+      }
     });
   }
 
@@ -62,27 +66,68 @@ export class BackendRoomSocket {
   }
   reconnectNow() {
     if (!this.token) return;
+    useLive.setState({ gameRecovery: 'pending' });
     this.transport.reconnectNow();
   }
-  subscribeLobby() { useLive.setState({ lobbyWanted: true, lobby: [] }); }
-  unsubscribeLobby() { useLive.setState({ lobbyWanted: false }); }
+  subscribeLobby() {
+    useLive.setState({ lobbyWanted: true });
+    this.transport.sendLobbySubscription(true);
+  }
+  unsubscribeLobby() {
+    useLive.setState({ lobbyWanted: false });
+    this.transport.sendLobbySubscription(false);
+  }
   private handleEvent(event : Event){
-    if(event.type === 'GAME_STARTED'){
-      const payload = event.payload;
+    if (event.type === 'AUTH_OK') {
+      useLive.setState({ gameRecovery: event.payload.hasRoom ? 'pending' : 'ready' });
+      if (!event.payload.hasRoom && useLive.getState().game && !useLive.getState().game?.standings) {
+        useLive.setState({ game: null });
+        if (location.pathname === '/play') navigateTo('/lobby');
+      }
+      return;
+    }
+    if (event.type === 'ERROR' && useLive.getState().gameRecovery === 'pending') {
+      useLive.setState({ gameRecovery: 'failed' });
+      return;
+    }
+    if (event.type === 'LOBBY_ROOMS') {
+      if (useLive.getState().lobbyWanted) useLive.setState({ lobby: event.payload.rooms });
+      return;
+    }
+    if (event.type === 'ROOM_STATE' && !event.requestId && event.payload.status === 'WAITING') {
+      useLive.setState({ gameRecovery: 'ready' });
+      const previous = useLive.getState().game;
+      if (previous && !previous.standings && location.pathname === '/play') {
+        useLive.setState({ game: null });
+        navigateTo(`/games/${previous.gameId}/result`);
+      }
+    }
+    if(event.type === 'GAME_STARTED' || event.type === 'GAME_RESUMED'){
+      const resumed = event.type === 'GAME_RESUMED';
+      const payload = resumed ? event.payload.game : event.payload;
+      const entries: LeaderboardEntry[] = resumed ? event.payload.entries : [];
+      const currentUserId = useAuth.getState().user?.id;
+      const player = entries.find(entry => entry.userId === currentUserId);
+      const previousAnswer = useLive.getState().game?.answer;
+      const replayingAnswer = resumed && this.transport.getSnapshot().pending && previousAnswer?.pending
+        && previousAnswer.roundId === event.payload.question?.roundId;
+      const isSpectator = currentUserId !== undefined && currentUserId === payload.hostUserId && !payload.hostPlays;
       useLive.setState({
+        gameRecovery: 'ready',
         serverOffset: event.serverTime - Date.now(),
         game:{
           gameId: payload.gameId,
+          isSpectator,
           mode: payload.mode,
           quizTitle: payload.quizTitle,
           questionCount: payload.questionCount,
-          startsAt: payload.startsAt,
-          question: null,
-          answer: null,
+          startsAt: resumed ? null : payload.startsAt,
+          question: resumed ? event.payload.question : null,
+          answer: replayingAnswer ? previousAnswer : null,
           liveResult: null,
-          totalScore: 0,
-          leaderboard: [],
-          finishedSelf: false,
+          totalScore: player?.totalScore ?? 0,
+          leaderboard: entries,
+          finishedSelf: player?.status === 'COMPLETED',
           standings: null,
           history: [],
         },
@@ -214,20 +259,37 @@ export class BackendRoomSocket {
   }
   leaveRoom() { return useLive.getState().room ? this.command('LEAVE_ROOM') : Promise.resolve(true); }
   send(message: ClientMessage, _silent = false): string | null {
+    if (message.type === 'LEAVE_GAME' || message.type === 'END_GAME') {
+      void this.command(message.type, message.payload);
+      return message.type;
+    }
     if (message.type === 'KICK_MEMBER' || message.type === 'TRANSFER_HOST') {
       void this.command(message.type, { targetUserId: message.payload.userId });
       return message.type;
     }
     if(message.type === 'SUBMIT_ANSWER'){
-      void this.command(message.type, message.payload)
-      return message.type;
+      const { roundId } = message.payload;
+      try {
+        const acknowledgement = this.transport.send(message.type, message.payload);
+        void acknowledgement.catch(() => {
+          const game = useLive.getState().game;
+          if (game?.question?.roundId === roundId && game.answer?.pending
+              && this.transport.getSnapshot().status === 'connected' && this.token) {
+            this.reconnectNow();
+          }
+        });
+        return message.type;
+      } catch {
+        notify('Chưa gửi được đáp án. Hãy chọn lại khi kết nối sẵn sàng.', 'warn');
+        return null;
+      }
     }
     if(message.type === 'UPDATE_ROOM_CONFIG'){
       void this.command(message.type, message.payload);
       return message.type;
     }
     if(message.type === 'START_GAME'){
-      void this.command(message.type);
+      void this.command(message.type, message.payload);
       return message.type;
     }
     notify('Chức năng này chưa được backend hỗ trợ.', 'warn');

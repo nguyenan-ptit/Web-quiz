@@ -36,13 +36,19 @@ class RoomSocketTest {
   final TestClock clock = new TestClock();
   final AuthService auth = mock(AuthService.class);
   final RoomService rooms = mock(RoomService.class);
-  final RoomSocket socket = new RoomSocket(auth, rooms, JSON, clock, mock(GameService.class));
+  final GameService games = mock(GameService.class);
+  final FakeDb receipts = new FakeDb();
+  final RoomSocket socket = new RoomSocket(auth, rooms, JSON, clock, games, new GameExitCommand(games, rooms, receipts, JSON), FakeDb.tx());
 
   @BeforeEach void setup() {
+    receipts.answer("FROM user_sessions WHERE id=? FOR UPDATE", args -> args[0]);
+    receipts.answer("FROM game_exit_receipts", args -> receipts.writes("INSERT INTO game_exit_receipts").stream()
+        .map(FakeDb.Write::args).filter(row -> row.get(0).equals(args[0]) && row.get(1).equals(args[1]))
+        .map(row -> FakeDb.row("fingerprint", row.get(2), "reply_json", row.get(3))).toList());
     socket.lastHistoryCleanup = NOW.toEpochMilli() + 10_000_000;
     when(auth.user(any())).thenCallRealMethod();
     when(rooms.snapshot(anyString(), anyLong(), any())).thenAnswer(i -> new RoomService.Snapshot("R", "ABC234", "P", "WAITING",
-        "PUBLIC", false, 1, 20, 2, List.of(new RoomService.Member(1, "A", false, true), new RoomService.Member(2, "B", false, true)), i.getArgument(1), null, 30000));
+        "PUBLIC", false, 1, 20, 2, List.of(new RoomService.Member(1, "A", false, true), new RoomService.Member(2, "B", false, true)), i.getArgument(1), null, 30000, true));
   }
   Client connect(String id) throws Exception { Client c = new Client(id); socket.afterConnectionEstablished(c.ws); return c; }
   Client login(String id, long user) throws Exception {
@@ -68,6 +74,78 @@ class RoomSocketTest {
     assertError(c, "UNAUTHENTICATED");
     assertEquals(4001, c.closed.getCode());
   }
+  @Test void lastOfflineTimeoutPublishesFinalStandingsToHost() throws Exception {
+    Client host = login("host", 1);
+    var games = socket.games;
+    when(games.findExpiredRounds()).thenReturn(List.of(new GameService.ExpiredRound("last", "R", 2)));
+    when(games.timeoutRound("last")).thenReturn(
+        new GameService.SubmitResult("last", "TIMEOUT", 0, 10, 0, 0, null, true, true));
+    when(games.gameStartedPayload("last")).thenReturn(new GameService.GameFinishedPayload("g", List.of()));
+    socket.sweepExpiredRounds();
+    assertEquals(1, host.count("GAME_FINISHED"));
+  }
+  @Test void failedTimeoutDoesNotBlockAnotherRoomAndIsRetriedNextSweep() {
+    var first = new GameService.ExpiredRound("first", "A", 1);
+    var second = new GameService.ExpiredRound("second", "B", 2);
+    when(games.findExpiredRounds()).thenReturn(List.of(first, second)).thenReturn(List.of(first));
+    when(games.timeoutRound("first"))
+        .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("test"))
+        .thenReturn(null);
+    socket.sweepExpiredRounds();
+    verify(games).timeoutRound("second");
+    socket.sweepExpiredRounds();
+    verify(games, times(2)).timeoutRound("first");
+  }
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+  void onlyPlayerWhoseRoundExpiredReceivesNextQuestion(boolean leaderboardFails) throws Exception {
+    Client waiting = login("still-answering", 1);
+    Client expired = login("expired", 2);
+    var next = new GameService.QuestionView("r2", 1, 3, "SINGLE", "Q2", null, 100, 30000,
+        List.of(), clock.millis(), clock.millis() + 30000);
+    when(games.findExpiredRounds()).thenReturn(List.of(new GameService.ExpiredRound("r1", "R", 2)));
+    when(games.timeoutRound("r1")).thenReturn(
+        new GameService.SubmitResult("r1", "TIMEOUT", 0, 10, 0, 0, next, false, false));
+    when(games.gameIdForRound("r1")).thenReturn("g");
+    when(games.leaderboardEntries("g")).thenAnswer(call -> {
+      assertEquals(1, expired.count("QUESTION_TIMED_OUT"));
+      assertEquals("QUESTION_STARTED", expired.last().path("type").asText());
+      assertEquals("r2", expired.last().at("/payload/question/roundId").asText());
+      if (leaderboardFails) throw new org.springframework.dao.DataAccessResourceFailureException("test");
+      return List.of();
+    });
+    socket.sweepExpiredRounds();
+    verify(games).leaderboardEntries("g");
+    assertEquals(leaderboardFails ? 0 : 1, waiting.count("LEADERBOARD_UPDATED"));
+    assertEquals(0, waiting.count("QUESTION_TIMED_OUT"));
+    assertEquals(0, waiting.count("QUESTION_STARTED"));
+  }
+  @Test void reconnectReturnsActiveRoundWithOriginalDeadline() throws Exception {
+    when(rooms.current(2)).thenReturn("R");
+    when(rooms.snapshot(eq("R"), anyLong(), any())).thenReturn(new RoomService.Snapshot(
+        "R", "ABC234", "P", "PLAYING", "PUBLIC", false, 1, 20, 2, List.of(), 1, null, 30000, true));
+    long deadline = clock.millis() + 12000;
+    var question = new GameService.QuestionView("r2", 1, 3, "SINGLE", "Q2", null, 100, 30000,
+        List.of(), deadline - 30000, deadline);
+    var game = new GameService.GameStartedPayload("g", "SELF_PACED", 3, clock.millis() - 48000, "Quiz", 1, false);
+    when(socket.games.runningGame("R", 2)).thenReturn(new GameService.RunningGame(game, List.of(), question));
+    var response = login("returning", 2).last();
+    assertEquals("GAME_RESUMED", response.path("type").asText());
+    assertEquals("r2", response.at("/payload/question/roundId").asText());
+    assertEquals(deadline, response.at("/payload/question/deadlineAt").asLong());
+  }
+  @org.junit.jupiter.params.ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(strings = {"{}", "{'hostPlays':false}", "{'hostPlays':true}"})
+  void startGamePublishesSelectedHostRole(String payload) throws Exception {
+    Client host = login("host", 1);
+    when(rooms.current(1)).thenReturn("R");
+    boolean plays = json(payload).path("hostPlays").asBoolean(false);
+    var started = new GameService.GameStartedPayload("g", "SELF_PACED", 1, clock.millis(), "Quiz", 1, plays);
+    when(games.startGame("R", 1, plays)).thenReturn(new GameService.StartGameResult(started, Map.of()));
+    send(host, "START_GAME", payload);
+    var event = host.got.stream().filter(n -> "GAME_STARTED".equals(n.path("type").asText())).findFirst().orElseThrow();
+    assertEquals(plays, event.get("payload").get("hostPlays").booleanValue());
+  }
   @Test void quaHanAuthBiDong() throws Exception {
     Client c = connect("c");
     clock.t = NOW.plusSeconds(6);
@@ -81,6 +159,95 @@ class RoomSocketTest {
     assertEquals("PONG", c.last().path("type").asText());
     assertEquals(id, c.last().path("requestId").asText());
     assertEquals(NOW.toEpochMilli(), c.last().path("serverTime").asLong());
+  }
+  @Test void endGameAcknowledgesWithStandingsAndCanReplay() throws Exception {
+    when(rooms.current(anyLong())).thenReturn("R");
+    Client host = login("host", 1);
+    Client player = login("player", 2);
+    when(socket.games.leaveGame(eq("R"), eq("g"), eq(1L), isNull(), eq(true))).thenReturn(true);
+    var entry = new GameService.LeaderboardEntry(2L, "B", 40, 1, 1, "COMPLETED", 1);
+    when(socket.games.finalStandings("g")).thenReturn(new GameService.GameFinishedPayload("g", List.of(entry)));
+    String request = UUID.randomUUID().toString();
+    send(host, request, "END_GAME", "{'gameId':'g'}");
+    assertEquals("GAME_FINISHED", host.last().path("type").asText());
+    assertEquals(request, host.last().path("requestId").asText());
+    assertEquals(40, host.last().at("/payload/standings/0/totalScore").asInt());
+    var original = host.last();
+    socket.histories.get(user(1).sessionId()).entries.clear();
+    send(host, request, "END_GAME", "{'gameId':'g'}");
+    assertEquals(original, host.last());
+    assertEquals(1, player.count("GAME_FINISHED"));
+    assertEquals(2, host.count("GAME_FINISHED"));
+    assertEquals(0, host.count("ROOM_LEFT"));
+    verify(socket.games).leaveGame(eq("R"), eq("g"), eq(1L), isNull(), eq(true));
+  }
+  @Test void lostLeaveResponseCanReplayAfterReconnectWithoutRoom() throws Exception {
+    when(rooms.current(2)).thenReturn("R");
+    Client first = login("first", 2);
+    String request = UUID.randomUUID().toString();
+    doThrow(new java.io.IOException("lost reply")).when(first.ws).sendMessage(argThat(message ->
+        message instanceof TextMessage frame && frame.getPayload().contains("ROOM_LEFT")));
+    send(first, request, "LEAVE_GAME", "{'gameId':'g'}");
+    assertEquals(0, first.count("ROOM_LEFT"));
+    assertEquals(1, receipts.writes("INSERT INTO game_exit_receipts").size());
+    socket.histories.clear();
+    when(rooms.current(2)).thenReturn(null);
+    Client returned = login("second", 2);
+    send(returned, request, "END_GAME", "{'gameId':'g'}");
+    assertError(returned, "BAD_REQUEST");
+    send(returned, request, "LEAVE_GAME", "{'gameId':'g'}");
+    assertEquals("ROOM_LEFT", returned.last().path("type").asText());
+    assertEquals("R", returned.last().at("/payload/roomId").asText());
+    assertEquals(request, returned.last().path("requestId").asText());
+    verify(games).leaveGame(eq("R"), eq("g"), eq(2L), isNull(), eq(false));
+  }
+  @Test void failedStandingsReadDoesNotPublishOrSaveSuccess() throws Exception {
+    when(rooms.current(anyLong())).thenReturn("R");
+    Client host = login("host", 1);
+    Client player = login("player", 2);
+    when(games.leaveGame(eq("R"), eq("g"), eq(1L), isNull(), eq(true))).thenReturn(true);
+    when(games.finalStandings("g")).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("read failed"));
+    send(host, "END_GAME", "{'gameId':'g'}");
+    assertError(host, "BAD_REQUEST");
+    assertTrue(receipts.writes("INSERT INTO game_exit_receipts").isEmpty());
+    assertEquals(0, player.count("GAME_FINISHED"));
+  }
+  @Test void authReportsWhetherRoomStateWillFollow() throws Exception {
+    Client lobby = login("lobby", 1);
+    var noRoom = lobby.last().path("payload");
+    assertEquals(1, noRoom.path("userId").asLong());
+    assertTrue(noRoom.has("hasRoom"));
+    assertFalse(noRoom.get("hasRoom").asBoolean());
+
+    when(rooms.current(2)).thenReturn("R");
+    Client waiting = login("waiting", 2);
+    assertTrue(waiting.got.get(0).at("/payload/hasRoom").asBoolean());
+    assertEquals("WAITING", waiting.got.get(1).at("/payload/status").asText());
+  }
+  @Test void sanhCapNhatChoNguoiDangTheoDoi() throws Exception {
+    var a = login("a", 1);
+    var b = login("b", 2);
+    var room = new RoomService.LobbyRoom("R", "ABC234", "Phòng A", "A", null, "SELF_PACED", 1, 20, true, "WAITING");
+    when(rooms.lobbyRooms()).thenReturn(List.of(room));
+
+    String request = UUID.randomUUID().toString();
+    send(a, request, "LOBBY_SUBSCRIBE", "{}");
+    assertEquals(request, a.last().path("requestId").asText());
+    assertEquals("ABC234", a.last().at("/payload/rooms/0/roomCode").asText());
+
+    socket.refreshLobby();
+    assertEquals(1, a.count("LOBBY_ROOMS"));
+
+    when(rooms.lobbyRooms()).thenReturn(List.of());
+    socket.refreshLobby();
+    assertEquals(2, a.count("LOBBY_ROOMS"));
+    assertEquals(0, a.last().at("/payload/rooms").size());
+    assertEquals(0, b.count("LOBBY_ROOMS"));
+
+    send(a, "LOBBY_UNSUBSCRIBE", "{}");
+    clearInvocations(rooms);
+    socket.refreshLobby();
+    verify(rooms, never()).lobbyRooms();
   }
   @Test void thongDiepHong() throws Exception {
     Client c = login("c", 1);

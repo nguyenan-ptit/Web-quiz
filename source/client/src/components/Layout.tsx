@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useClearSession } from '../lib/use-clear-session';
 import { authApi } from '../lib/auth-api';
 import { mockEnabled } from '../lib/runtime';
 import { mockServer } from '../mock/server';
@@ -33,6 +33,7 @@ export function ConnectionStatus() {
 
 /** Dải báo khi mất kết nối + hộp thoại khi phiên bị thay thế. */
 function ConnectionBanner() {
+  const clearSession = useClearSession();
   const { status, retryAt, attempt } = useLive();
   const now = useNow(250);
   if (status === 'RECONNECTING') {
@@ -67,7 +68,7 @@ function ConnectionBanner() {
   if (status === 'CLOSED') return (
     <div className="conn-banner" role="alert">
       <span>Phiên đã hết hạn. Đăng nhập lại để tiếp tục.</span>
-      <button className="btn btn-sm" onClick={() => { quizSocket.disconnect(); useAuth.getState().clear(); }}>Đăng nhập lại</button>
+      <button className="btn btn-sm" onClick={clearSession}>Đăng nhập lại</button>
     </div>
   );
   return null;
@@ -154,9 +155,8 @@ function DevPanel({ onClose }: { onClose: () => void }) {
 
 function UserMenu() {
   const user = useAuth((s) => s.user)!;
-  const clear = useAuth((s) => s.clear);
+  const clearSession = useClearSession();
   const navigate = useNavigate();
-  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -174,10 +174,8 @@ function UserMenu() {
 
   const logout = async () => {
     await quizSocket.leaveRoom();
-    quizSocket.disconnect();
     await authApi.logout();
-    qc.clear();
-    clear();
+    clearSession();
     navigate('/login');
   };
 

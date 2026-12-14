@@ -8,6 +8,10 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 
 import jdk.dynalink.linker.ConversionComparator;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.util.function.Supplier;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.*;
@@ -16,8 +20,11 @@ import static vn.quiz.Problem.require;
 
 @Component
 public class RoomSocket extends TextWebSocketHandler {
+ private static final org.slf4j.Logger log = LoggerFactory.getLogger(RoomSocket.class);
  record Reply(String type,String requestId,long serverTime,Object payload) {}
+ record Authenticated(@com.fasterxml.jackson.annotation.JsonUnwrapped AuthService.User user, boolean hasRoom) {}
  record Cached(String fingerprint,Reply reply) {}
+ static boolean isGameExit(String type) { return type.equals("LEAVE_GAME") || type.equals("END_GAME"); }
  static class History {
   final LinkedHashMap<String,Cached> entries=new LinkedHashMap<>(); final long expires;
   History(long expires) { this.expires=expires; }
@@ -26,11 +33,14 @@ public class RoomSocket extends TextWebSocketHandler {
  static class Connection {
   final WebSocketSession socket; final long opened; volatile long lastActivity;
   volatile AuthService.Identity identity; volatile String token;
+  volatile List<RoomService.LobbyRoom> lobbyRooms;
   Connection(WebSocketSession s,long now) { socket=new ConcurrentWebSocketSessionDecorator(s,3000,65536); opened=now; lastActivity=now; }
  }
  record Grace(String connectionId,long deadline) {}
  final AuthService auth; final RoomService rooms; final ObjectMapper json; final Clock clock;
  final GameService games;
+ final GameExitCommand gameExit;
+ final TransactionTemplate transactions;
  final ConcurrentMap<String,Connection> connections=new ConcurrentHashMap<>();
  final ConcurrentMap<Long,Connection> controllers=new ConcurrentHashMap<>();
  final ConcurrentMap<Long,Grace> grace=new ConcurrentHashMap<>();
@@ -44,19 +54,21 @@ public class RoomSocket extends TextWebSocketHandler {
  final KeyedLocks roomLocks=new KeyedLocks(); final AtomicLong version=new AtomicLong();
  static Object[] locks() { Object[] a=new Object[1024]; Arrays.setAll(a,i->new Object()); return a; }
  Object userLock(long user) { return userLocks[Math.floorMod(Long.hashCode(user),userLocks.length)]; }
- RoomSocket(AuthService auth, RoomService rooms, ObjectMapper json, Clock clock, GameService games) { this.auth=auth;this.rooms=rooms;this.json=json;this.clock=clock;
+ RoomSocket(AuthService auth, RoomService rooms, ObjectMapper json, Clock clock, GameService games, GameExitCommand gameExit, TransactionTemplate transactions) { this.auth=auth;this.rooms=rooms;this.json=json;this.clock=clock;
      this.games = games;
+     this.gameExit = gameExit;
+     this.transactions = transactions;
  }
  long now() { return clock.millis(); }
  boolean online(long u) { var c=controllers.get(u); return c!=null && c.socket.isOpen(); }
  Reply reply(String type,String request,Object payload) { return new Reply(type,request,now(),payload); }
  Reply error(String request,Problem p) { return reply("ERROR",request,Map.of("code",p.code,"message",p.getMessage())); }
  void send(Connection c,Reply r) {
-  if(c==null || !c.socket.isOpen()) return;
-  try { c.socket.sendMessage(new TextMessage(json.writeValueAsString(r))); }
+  if(c==null) return;
+  try { if(c.socket.isOpen()) c.socket.sendMessage(new TextMessage(json.writeValueAsString(r))); }
   catch(Exception ignored) { close(c,1011); } // Commit has already happened; never replay a mutation on send failure.
  }
- void close(Connection c,int code) { try { c.socket.close(new CloseStatus(code)); } catch(IOException ignored) {} }
+ void close(Connection c,int code) { try { c.socket.close(new CloseStatus(code)); } catch(IOException | RuntimeException ignored) {} }
  void toUser(long user,Reply reply) { send(controllers.get(user),reply); }
  @Override public void afterConnectionEstablished(WebSocketSession s) {
   s.setTextMessageSizeLimit(16384); s.setBinaryMessageSizeLimit(0);
@@ -83,6 +95,16 @@ public class RoomSocket extends TextWebSocketHandler {
     require(controllers.get(identity.userId())==c,"UNAUTHENTICATED","Kết nối đã bị thay thế.");
     c.lastActivity=now();
     if(type.equals("PING")) { send(c,reply("PONG",request,Map.of())); return; }
+    if(type.equals("LOBBY_SUBSCRIBE")) {
+     var entries=rooms.lobbyRooms();
+     c.lobbyRooms=entries;
+     send(c,lobbyReply(request,entries));
+     return;
+    }
+    if(type.equals("LOBBY_UNSUBSCRIBE")) {
+     c.lobbyRooms=null;
+     return;
+    }
     require(!type.equals("AUTH"),"BAD_REQUEST","Kết nối đã xác thực.");
     History history=histories.get(identity.sessionId());
     require(history!=null,"UNAUTHENTICATED","Phiên cần kết nối lại.");
@@ -96,10 +118,10 @@ public class RoomSocket extends TextWebSocketHandler {
      }
      List<Runnable> afterResponse = new ArrayList<>();
      Reply response;
-     try { response=command(c,request,type,p, receiveAt, afterResponse); }
+     try { response=command(c,request,type,p,fingerprint,receiveAt,afterResponse); }
      catch(Problem e) { response=error(request,e); }
      catch(org.springframework.dao.DataIntegrityViolationException e) { response=error(request,new Problem("BAD_REQUEST","Dữ liệu vừa thay đổi. Vui lòng kiểm tra phòng và thử lại.")); }
-     history.put(request,new Cached(fingerprint,response));
+     if (!isGameExit(type) || !response.type().equals("ERROR")) history.put(request,new Cached(fingerprint,response));
      send(c,response);
      if(!response.type.equals("ERROR")){
       for(Runnable event : afterResponse){
@@ -133,16 +155,19 @@ public class RoomSocket extends TextWebSocketHandler {
    Runnable replace=()->{
     Connection old=controllers.put(i.userId(),c); grace.remove(i.userId());
     if(old!=null && old!=c) { send(old,reply("SESSION_REPLACED",null,Map.of("reason","Tài khoản đã kết nối ở cửa sổ khác."))); close(old,4002); }
-    send(c,reply("AUTH_OK",request,auth.user(i)));
+    send(c,reply("AUTH_OK",request,new Authenticated(auth.user(i),room!=null)));
     if(room!=null) {
      var snapshot=rooms.snapshot(room,version.incrementAndGet(),this::online);
      send(c,reply("ROOM_STATE",null,snapshot)); send(c,chatHistory(room)); broadcast(snapshot,null);
+     if ("PLAYING".equals(snapshot.status())) {
+      send(c, reply("GAME_RESUMED", null, games.runningGame(room, i.userId())));
+     }
     }
    };
    if(room==null) replace.run(); else try(var lease=roomLocks.acquire(room)) { replace.run(); }
   }
  }
- Reply command(Connection c,String request,String type,JsonNode p, long receivedAt, List<Runnable> afterResponse) {
+ Reply command(Connection c,String request,String type,JsonNode p,String fingerprint,long receivedAt,List<Runnable> afterResponse) {
   long user=c.identity.userId();
   if(type.equals("CREATE_ROOM")) {
    String id=rooms.create(c.identity,p);
@@ -152,6 +177,20 @@ public class RoomSocket extends TextWebSocketHandler {
    }
   }
   String room=type.equals("JOIN_ROOM")?rooms.byCode(RoomService.code(p)):rooms.current(user);
+  if (isGameExit(type)) {
+   String gameId = RoomService.text(p, "gameId", 36, false);
+   Long target = p.has("targetUserId") ? RoomService.target(p) : null;
+   // A successful LEAVE_GAME may already have removed this member when the request is replayed.
+   try (var lease = room == null ? null : roomLocks.acquire(room)) {
+    var result = gameExit.execute(c.identity, request, fingerprint, room, gameId, target, type.equals("END_GAME"),
+                                  this::online, version.incrementAndGet(), now());
+    if (result.snapshot() != null) {
+     for (var m : result.snapshot().members()) if (m.userId() != user) toUser(m.userId(), result.event());
+     broadcast(result.snapshot(), null);
+    }
+    return result.confirmation();
+   }
+  }
   require(room!=null,"ROOM_NOT_FOUND","Bạn chưa tham gia phòng nào.");
   try(var lease=roomLocks.acquire(room)) {
    if(type.equals("JOIN_ROOM")) {
@@ -171,13 +210,17 @@ public class RoomSocket extends TextWebSocketHandler {
     JsonNode questionTimeNode = p.get("questionTimeMs");
     require(questionTimeNode != null && questionTimeNode.isIntegralNumber() && questionTimeNode.canConvertToInt() && questionTimeNode.longValue() >= 5000 && questionTimeNode.longValue() <= 300000, "BAD_REQUEST", "Thời gian mỗi câu phải là số nguyên tính bằng mili giây." );
     int questionTimeMs = questionTimeNode.intValue();
-    rooms.updateConfig(user, room, quizSetId, questionTimeMs);
+    JsonNode shuffle = p.get("shuffleChoices");
+    require(shuffle == null || shuffle.isBoolean(), "BAD_REQUEST", "Tùy chọn xáo đáp án phải là true hoặc false.");
+    rooms.updateConfig(user, room, quizSetId, questionTimeMs, shuffle == null ? null : shuffle.booleanValue());
     var snapshot = rooms.snapshot(room, version.incrementAndGet(), this::online);
     broadcast(snapshot, user);
     return reply("ROOM_STATE", request, snapshot);
    }
    if(type.equals("START_GAME")){
-    var startResult = games.startGame(room, user);
+    var hostPlays = p.get("hostPlays");
+    require(hostPlays == null || hostPlays.isBoolean(), "BAD_REQUEST", "Lựa chọn tham gia phải là true hoặc false.");
+    var startResult = games.startGame(room, user, hostPlays != null && hostPlays.booleanValue());
     var snapshot = rooms.snapshot(room, version.incrementAndGet(), this::online);
     broadcast(snapshot, user);
     Reply startedEvent = reply("GAME_STARTED", null, startResult.gameStarted());
@@ -205,19 +248,18 @@ public class RoomSocket extends TextWebSocketHandler {
       require(choice.isIntegralNumber() && choice.canConvertToLong() && choice.longValue() > 0, "BAD_REQUEST", "Đáp án lỗi. ");
       choiceIds.add(choice.longValue());
      }
-     var submission = games.submitAnswer(roundId, user, choiceIds, receivedAt);
+     var round = resolveRound(room, () -> games.submitAnswer(roundId, user, choiceIds, receivedAt));
+     var submission = round.outcome();
     GameService.QuestionView nextQuestion = submission.nextQuestion();
     if(nextQuestion != null){
      Reply questionEvent = reply("QUESTION_STARTED", null, Map.of("question", nextQuestion));
      afterResponse.add(() -> send(c, questionEvent));
     }
-    if(submission.playerFinished()){
-     GameService.PlayerFinishedPayload finishedPayload = games.playerFinishedPayload(submission.roundId());
-     Reply finishedEvent = reply("PLAYER_FINISHED", null, finishedPayload);
-     afterResponse.add(() -> send(c, finishedEvent));
+    if(round.playerFinished() != null){
+     afterResponse.add(() -> send(c, round.playerFinished()));
     }
     if (submission.gameFinished()) {
-     afterResponse.add(prepareGameFinished(room, submission.roundId()));
+     afterResponse.add(round.gameFinished());
     }
     else {
      afterResponse.add(() -> sendLeaderboard(room, submission.roundId()));
@@ -268,6 +310,19 @@ public class RoomSocket extends TextWebSocketHandler {
    toUser(member.userId(), leaderboardEvent);
   }
  }
+ private record ResolvedRound(GameService.SubmitResult outcome, Reply playerFinished, Runnable gameFinished) {}
+
+ private ResolvedRound resolveRound(String roomId, Supplier<GameService.SubmitResult> resolve) {
+  return transactions.execute(status -> {
+   var outcome = resolve.get();
+   if (outcome == null) return null;
+   Reply playerFinished = outcome.playerFinished()
+       ? reply("PLAYER_FINISHED", null, games.playerFinishedPayload(outcome.roundId())) : null;
+   Runnable gameFinished = outcome.gameFinished() ? prepareGameFinished(roomId, outcome.roundId()) : null;
+   return new ResolvedRound(outcome, playerFinished, gameFinished);
+  });
+ }
+
  private Runnable prepareGameFinished(String roomId, String roundId){
   GameService.GameFinishedPayload payload = games.gameStartedPayload(roundId);
   Reply finishedEvent = reply("GAME_FINISHED", null, payload);
@@ -308,11 +363,43 @@ public class RoomSocket extends TextWebSocketHandler {
    String room=rooms.current(user);
    if(room==null) { grace.remove(user,g); return; }
    try(var lease=roomLocks.acquire(room)) {
+    if ("PLAYING".equals(rooms.snapshot(room,version.incrementAndGet(),this::online).status())) {
+     grace.replace(user,g,new Grace(g.connectionId(),now()+30000));
+     return;
+    }
     if(!grace.remove(user,g)) return;
     publish(rooms.leave(user,room,this::online),user);
    }
   }
  }
+ Reply lobbyReply(String request,List<RoomService.LobbyRoom> entries) {
+  return reply("LOBBY_ROOMS",request,Map.of("rooms",entries));
+ }
+
+ @Scheduled(fixedDelay=2000)
+ void refreshLobby() {
+  Map<Connection,List<RoomService.LobbyRoom>> subscribers=new HashMap<>();
+  for(Connection c:controllers.values()) {
+   var previous=c.lobbyRooms;
+   if(previous!=null && c.socket.isOpen()) subscribers.put(c,previous);
+  }
+  if(subscribers.isEmpty()) return;
+
+  var entries=rooms.lobbyRooms();
+  var event=lobbyReply(null,entries);
+  for(var subscription:subscribers.entrySet()) {
+   var c=subscription.getKey();
+   long user=c.identity.userId();
+   var previous=subscription.getValue();
+   if(entries.equals(previous)) continue;
+   synchronized(userLock(user)) {
+    if(controllers.get(user)!=c || c.lobbyRooms!=previous) continue;
+    c.lobbyRooms=entries;
+    send(c,event);
+   }
+  }
+ }
+
  @Scheduled(fixedDelay=1000) public void sweep() {
   for(Connection c:connections.values()) {
    try {
@@ -343,32 +430,34 @@ public class RoomSocket extends TextWebSocketHandler {
   List<GameService.ExpiredRound> expiredRounds = games.findExpiredRounds();
   for(var expiredRound : expiredRounds){
    try(var lease = roomLocks.acquire(expiredRound.roomId())){
-    Connection recipiect = controllers.get(expiredRound.userId());
-    boolean canOpenNext = recipiect != null && recipiect.socket.isOpen();
-    GameService.SubmitResult outcome = games.timeoutRound(expiredRound.roundId(), canOpenNext);
-    if(outcome == null) continue;;
+    Connection recipient = controllers.get(expiredRound.userId());
+    var round = resolveRound(expiredRound.roomId(), () -> games.timeoutRound(expiredRound.roundId()));
+    if(round == null) continue;
+    var outcome = round.outcome();
     Reply timeoutEvent = reply("QUESTION_TIMED_OUT", null, Map.of(
             "roundId", outcome.roundId(),
             "score", outcome.score(),
             "totalScore", outcome.totalScore()
     ));
-    send(recipiect,  timeoutEvent);
-    if(outcome.playerFinished()){
-        GameService.PlayerFinishedPayload finishedPayload = games.playerFinishedPayload(outcome.roundId());
-        Reply finishedEvent = reply("PLAYER_FINISHED", null, finishedPayload);
-        send(recipiect, finishedEvent);
+    send(recipient, timeoutEvent);
+    if(outcome.nextQuestion() != null){
+     send(recipient, reply("QUESTION_STARTED", null, Map.of("question", outcome.nextQuestion())));
+    }
+    if(round.playerFinished() != null){
+     send(recipient, round.playerFinished());
     }
     if (outcome.gameFinished()) {
-     prepareGameFinished(expiredRound.roomId(), outcome.roundId()).run();
+     round.gameFinished().run();
     }
     else {
-     sendLeaderboard(expiredRound.roomId(), outcome.roundId());
+     try {
+      sendLeaderboard(expiredRound.roomId(), outcome.roundId());
+     } catch (DataAccessException e) {
+      log.warn("Could not refresh leaderboard after timeout for round {}", outcome.roundId(), e);
+     }
     }
-    if(outcome.nextQuestion() != null){
-        Reply questionEvent = reply("QUESTION_STARTED", null, Map.of("question", outcome.nextQuestion()));
-        send(recipiect, questionEvent);
-    }
-
+   } catch (RuntimeException e) {
+    log.error("Failed to process expired round {} in room {}", expiredRound.roundId(), expiredRound.roomId(), e);
    }
   }
  }

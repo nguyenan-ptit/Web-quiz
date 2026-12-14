@@ -1,7 +1,7 @@
 import type { ChatMessage } from './types';
 export type User = { userId: number; displayName: string; isGuest: boolean };
 export type Member = User & { online: boolean };
-export type Room = { roomId: string; roomCode: string; title: string; status: string; visibility: string; hasPassword: boolean; hostUserId: number; maxPlayers: number; memberCount: number; members: Member[]; roomVersion: number; quizSetId: number | null; questionTimeMs: number };
+export type Room = { roomId: string; roomCode: string; title: string; status: string; visibility: string; hasPassword: boolean; hostUserId: number; maxPlayers: number; memberCount: number; members: Member[]; roomVersion: number; quizSetId: number | null; questionTimeMs: number; shuffleChoices: boolean };
 export type Event = { type: string; requestId: string | null; serverTime: number; payload: any };
 /** Tin chat gắn với roomId: CHAT_HISTORY có thể đến trước ROOM_STATE nên không phụ thuộc vào room. */
 export type Chat = { roomId: string; messages: ChatMessage[] };
@@ -101,14 +101,23 @@ export class RoomConnection {
     this.pending.forEach(p=>{clearTimeout(p.timer);p.reject(new Error('Kết nối đã kết thúc.'));});this.pending.clear();
     this.update({pending:false});
   }
+  sendLobbySubscription(wanted: boolean) {
+    const ws = this.socket;
+    if (this.state.status !== 'connected' || ws?.readyState !== WebSocket.OPEN) return;
+    const type = wanted ? 'LOBBY_SUBSCRIBE' : 'LOBBY_UNSUBSCRIBE';
+    this.write(ws, JSON.stringify({ type, requestId: crypto.randomUUID(), payload: {} }));
+  }
+
   send(type: string,payload: object = {}) {
-    if(this.state.status!=='connected'||this.socket?.readyState!==WebSocket.OPEN) return Promise.reject(new Error('Vui lòng chờ kết nối được khôi phục.'));
-    if(this.pending.size) return Promise.reject(new Error('Đang xử lý yêu cầu trước đó.'));
+    if(this.state.status!=='connected'||this.socket?.readyState!==WebSocket.OPEN) throw new Error('Vui lòng chờ kết nối được khôi phục.');
+    if(this.pending.size) throw new Error('Đang xử lý yêu cầu trước đó.');
     const id=crypto.randomUUID(),frame=JSON.stringify({type,requestId:id,payload});
-    this.update({message:'',pending:true});
+    // Synchronous failure means the frame was never sent. The promise tracks its acknowledgement.
+    this.write(this.socket,frame);
     return new Promise<void>((resolve,reject)=>{
       const timer=setTimeout(()=>{this.pending.delete(id);this.update({pending:false,message:'Chưa nhận được phản hồi. Kiểm tra trạng thái phòng trước khi thử lại.'});reject(new Error('Hết thời gian chờ phản hồi.'));},30000);
-      this.pending.set(id,{frame,resolve,reject,timer}); this.write(this.socket!,frame);
+      this.pending.set(id,{frame,resolve,reject,timer});
+      this.update({message:'',pending:true});
     });
   }
 }

@@ -23,10 +23,29 @@ public class RoomService {
   this.db=db; this.tx=tx; this.clock=clock; this.auth=auth;
  }
  public record Member(long userId,String displayName,boolean isGuest,boolean online) {}
- public record Snapshot(String roomId,String roomCode,String title,String status,String visibility,boolean hasPassword,long hostUserId,int maxPlayers,int memberCount,List<Member> members,long roomVersion, Long quizSetId, int questionTimeMs) {}
+ public record Snapshot(String roomId,String roomCode,String title,String status,String visibility,boolean hasPassword,long hostUserId,int maxPlayers,int memberCount,List<Member> members,long roomVersion, Long quizSetId, int questionTimeMs, boolean shuffleChoices) {}
  public record Change(String roomId,List<Long> recipients,Long kicked,boolean closed) {}
  public record ChatMessage(long id,String roomId,long userId,String displayName,String content,String sentAt) {}
  public record ChatSent(ChatMessage message,List<Long> recipients) {}
+ public record LobbyRoom(String id,String roomCode,String title,String hostName,String quizTitle,String mode,
+                         int memberCount,int maxPlayers,boolean hasPassword,String status) {}
+
+ public List<LobbyRoom> lobbyRooms() {
+  return db.query("""
+    SELECT r.id, r.room_code, r.title, COALESCE(h.display_name, u.display_name) AS host_name,
+           q.title AS quiz_title, r.mode, r.max_players, r.password_hash IS NOT NULL AS has_password, r.status,
+           (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id AND m.status = 'JOINED') AS member_count
+    FROM rooms r
+    JOIN users u ON u.id = r.host_user_id
+    LEFT JOIN room_members h ON h.room_id = r.id AND h.user_id = r.host_user_id AND h.status = 'JOINED'
+    LEFT JOIN quiz_sets q ON q.id = r.quiz_set_id AND q.deleted_at IS NULL AND q.visibility = 'PUBLIC'
+    WHERE r.visibility = 'PUBLIC' AND r.status = 'WAITING'
+    ORDER BY member_count DESC, r.created_at DESC, r.id
+    """, (rs, rowNum) -> new LobbyRoom(rs.getString("id"), rs.getString("room_code"), rs.getString("title"),
+      rs.getString("host_name"), rs.getString("quiz_title"), rs.getString("mode"), rs.getInt("member_count"),
+      rs.getInt("max_players"), rs.getBoolean("has_password"), rs.getString("status")));
+ }
+
  Timestamp now() { return Timestamp.from(clock.instant()); }
  public String current(long user) {
   var rows=db.queryForList("SELECT room_id FROM room_members WHERE user_id=? AND status='JOINED'",String.class,user);
@@ -154,7 +173,7 @@ public class RoomService {
    return new Change(id,members,target,false);
   });
  }
- public void updateConfig(long actor, String roomId, long quizSetId, int questionTimeMs){
+ public void updateConfig(long actor, String roomId, long quizSetId, int questionTimeMs, Boolean shuffleChoices){
   tx.executeWithoutResult(transactionStatus -> {
    var room = lockRoom(roomId);
    long hostId = ((Number) room.get("host_user_id")).longValue();
@@ -165,9 +184,9 @@ public class RoomService {
    requireUsableQuizSet(quizSetId, actor);
    db.update("""
             update rooms
-            set quiz_set_id = ?, question_time_ms = ?
+            set quiz_set_id = ?, question_time_ms = ?, shuffle_choices = coalesce(?, shuffle_choices)
             where id = ?
-            """, quizSetId, questionTimeMs, roomId);
+            """, quizSetId, questionTimeMs, shuffleChoices, roomId);
   });
 
  }
@@ -206,7 +225,7 @@ public class RoomService {
  }
  public Snapshot snapshot(String id,long version,LongPredicate online) {
   return tx.execute(s->{
-   var r=db.queryForMap("SELECT id,room_code,title,status,visibility,password_hash IS NOT NULL has_password,host_user_id,max_players, quiz_set_id, question_time_ms FROM rooms WHERE id=?",id);
+   var r=db.queryForMap("SELECT id,room_code,title,status,visibility,password_hash IS NOT NULL has_password,host_user_id,max_players, quiz_set_id, question_time_ms, cast(shuffle_choices as unsigned) shuffle_choices FROM rooms WHERE id=?",id);
    var m=db.query("SELECT m.user_id,m.display_name,u.is_guest FROM room_members m JOIN users u ON u.id=m.user_id WHERE m.room_id=? AND m.status='JOINED' ORDER BY m.joined_at,m.id",(rs,n)->new Member(rs.getLong(1),rs.getString(2),rs.getBoolean(3),online.test(rs.getLong(1))),id);
    Number rawQuizSetId = (Number) r.get("quiz_set_id");
    Long quizSetId = null;
@@ -214,7 +233,7 @@ public class RoomService {
     quizSetId = rawQuizSetId.longValue();
    }
    int questionTimeMs = ((Number) r.get("question_time_ms")).intValue();
-   return new Snapshot(id,(String)r.get("room_code"),(String)r.get("title"),(String)r.get("status"),(String)r.get("visibility"),((Number)r.get("has_password")).intValue()!=0,((Number)r.get("host_user_id")).longValue(),((Number)r.get("max_players")).intValue(),m.size(),m,version, quizSetId, questionTimeMs);
+   return new Snapshot(id,(String)r.get("room_code"),(String)r.get("title"),(String)r.get("status"),(String)r.get("visibility"),((Number)r.get("has_password")).intValue()!=0,((Number)r.get("host_user_id")).longValue(),((Number)r.get("max_players")).intValue(),m.size(),m,version, quizSetId, questionTimeMs, ((Number) r.get("shuffle_choices")).intValue() != 0);
   });
  }
  @jakarta.annotation.PostConstruct void reconcile() {

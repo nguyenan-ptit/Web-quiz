@@ -25,6 +25,7 @@ export interface MyAnswer {
 
 export interface GameView {
   gameId: string;
+  isSpectator: boolean;
   mode: RoomMode;
   quizTitle: string;
   questionCount: number;
@@ -61,6 +62,7 @@ interface LiveState {
   roomQuizCount: number;
   messages: ChatMessage[];
   game: GameView | null;
+  gameRecovery: 'pending' | 'ready' | 'failed';
   notices: Notice[];
   nav: { to: string; seq: number } | null;
 }
@@ -81,6 +83,7 @@ export const initialLive: LiveState = {
   roomQuizCount: 0,
   messages: [],
   game: null,
+  gameRecovery: 'pending',
   notices: [],
   nav: null,
 };

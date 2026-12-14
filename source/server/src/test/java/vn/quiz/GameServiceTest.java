@@ -15,7 +15,53 @@ class GameServiceTest {
   @BeforeEach void setup() {
     round("ACTIVE");
     db.on("select user_id from game_players", 1L);
-    db.on("from game_choices", List.of(FakeDb.row("id", 11L, "is_correct", true), FakeDb.row("id", 12L, "is_correct", false)));
+    db.on("from game_choices", List.of(FakeDb.row("id", 11L, "is_correct", 1), FakeDb.row("id", 12L, "is_correct", 0)));
+    db.on("select current_streak", 0).on("select game_id from game_players", "g")
+      .on("select total_score", 10).on("select shuffle_seed", 1L).on("select shuffle_questions", false)
+      .on("select * from game_questions", List.of(FakeDb.row("id", 6L)))
+      .on("select points", 100).on("select time_limit_ms", 1000).on("select streak_bonus", false);
+  }
+  @Test void timeoutAdvancesThenFinishesWithoutAConnection() {
+    var first = FakeDb.row("id", 6L);
+    var last = FakeDb.row("id", 7L, "time_limit_ms", 1000, "type", "SINGLE", "content_snapshot", "Q2", "image_url", null, "points", 100);
+    db.on("select * from game_questions", List.of(first, last));
+    db.on("from player_rounds where id", FakeDb.row("game_id", "g", "game_player_id", 5L, "game_question_id", 6L));
+    var advanced = game.timeoutRound("r1");
+    assertEquals(1, advanced.nextQuestion().index());
+    assertFalse(advanced.playerFinished());
+    db.on("from player_rounds where id", FakeDb.row("game_id", "g", "game_player_id", 5L, "game_question_id", 7L));
+    var finished = game.timeoutRound(advanced.nextQuestion().roundId());
+    assertTrue(finished.playerFinished());
+    assertTrue(finished.gameFinished());
+    assertEquals(10, finished.totalScore());
+    assertTrue(db.wrote("set gp.final_rank"));
+    assertTrue(db.wrote("set r.status = 'WAITING'"));
+  }
+  @Test void lastPlayerCanLeaveAndStillBeRanked() {
+    db.on("select r.host_user_id", List.of(1L));
+    assertTrue(game.leaveGame("R", "g", 2, null, false));
+    assertTrue(db.wrote("pr.cancel_reason='PLAYER_LEFT'"));
+    assertTrue(db.wrote("set status='LEFT', left_at="));
+    assertTrue(db.wrote("set gp.final_rank"));
+  }
+  @Test void hostCanEndWithOnlineMembersAndRankAllPlayersAtTheirCurrentScore() {
+    db.on("select r.host_user_id", List.of(1L));
+    fails("FORBIDDEN", () -> game.leaveGame("R", "g", 2, null, true));
+    fails("BAD_REQUEST", () -> game.leaveGame("R", "g", 1, 2L, true));
+    assertTrue(db.writes.isEmpty());
+    assertTrue(game.leaveGame("R", "g", 1, null, true));
+    org.mockito.Mockito.verifyNoInteractions(game.rooms);
+    assertTrue(db.wrote("status in ('PLAYING','DISCONNECTED')"));
+    assertTrue(db.wrote("rank() over (order by total_score desc)"));
+    assertFalse(db.wrote("set total_score"));
+    assertTrue(db.wrote("cancel_reason='HOST_ENDED'"));
+    assertFalse(db.wrote("update room_members"));
+  }
+  @Test void hostCannotLeaveEvenWithSuccessor() {
+    db.on("select r.host_user_id", List.of(1L));
+    fails("FORBIDDEN", () -> game.leaveGame("R", "g", 1, null, false));
+    fails("FORBIDDEN", () -> game.leaveGame("R", "g", 1, 2L, false));
+    assertTrue(db.writes.isEmpty());
   }
   void round(String status) {
     db.on("from player_rounds", List.of(FakeDb.row("game_player_id", 5L, "game_question_id", 6L, "status", status, "deadline_ms", 1000L)));
