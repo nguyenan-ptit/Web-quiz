@@ -17,6 +17,7 @@ import type { RoomMember, Room } from '../types';
 function RoomConfigForm({ room, disabled }: { room: Room; disabled: boolean }) {
   const [shuffleChoices, setShuffleChoices] = useState(room.shuffleChoices);
   const [seconds, setSeconds] = useState(String(room.questionTimeMs / 1000));
+  const [useRoomTime, setUseRoomTime] = useState(room.useRoomTime ?? false);
   const [selectQuizSetId, setSelectedQuizSetId] = useState(String(room.quizSetId ?? ''));
   // Bộ đề được chọn: của mình hoặc công khai, có ít nhất 1 câu (BR08).
   const { data: quizSets = [], isLoading: loadingSets } = useQuery({
@@ -33,7 +34,7 @@ function RoomConfigForm({ room, disabled }: { room: Room; disabled: boolean }) {
     }
     quizSocket.send({
       type: 'UPDATE_ROOM_CONFIG',
-      payload: { quizSetId, questionTimeMs, shuffleChoices },
+      payload: { quizSetId, questionTimeMs, shuffleChoices, useRoomTime },
     });
   }
   return (
@@ -62,6 +63,32 @@ function RoomConfigForm({ room, disabled }: { room: Room; disabled: boolean }) {
             ))}
           </select>
         </label>
+        <fieldset className="field">
+          <legend className="field-label">Nguồn thời gian mỗi câu</legend>
+          <div className="segmented" role="radiogroup" aria-label="Nguồn thời gian mỗi câu">
+            {[
+              { value: false, label: 'Theo đề' },
+              { value: true, label: 'Theo cấu hình phòng' },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                role="radio"
+                aria-checked={useRoomTime === option.value}
+                className={useRoomTime === option.value ? 'active' : ''}
+                disabled={disabled}
+                onClick={() => setUseRoomTime(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <span className="field-hint">
+            {useRoomTime
+              ? 'Mọi câu dùng thời gian bên dưới, bỏ qua thời gian riêng đã đặt trong đề.'
+              : 'Câu có thời gian riêng trong đề dùng thời gian đó; câu để trống dùng thời gian bên dưới.'}
+          </span>
+        </fieldset>
         <label className="field">
           <span className="field-label">Thời gian mỗi câu (giây)</span>
           <input
@@ -224,6 +251,10 @@ export default function WaitingRoom() {
       </div>
     );
   const isHost = room.hostUserId === user.id;
+  // Khi trận đang chạy, server từ chối rời phòng/mời ra/trao quyền (ROOM_NOT_WAITING):
+  // khóa các nút đó và chỉ đường về màn hình trận.
+  const playing = room.status === 'PLAYING';
+  const actionsDisabled = disabled || playing;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(room.roomCode);
@@ -235,7 +266,7 @@ export default function WaitingRoom() {
   return (
     <div className="page">
       <PageHeader
-        kicker={`Phòng chờ · ${room.visibility === 'PRIVATE' ? 'Riêng tư' : 'Công khai'}${room.hasPassword ? ' · Có mật khẩu' : ''}`}
+        kicker={`${playing ? 'Đang chơi' : 'Phòng chờ'} · ${room.visibility === 'PRIVATE' ? 'Riêng tư' : 'Công khai'}${room.hasPassword ? ' · Có mật khẩu' : ''}`}
         title={room.title}
         sub="Chia sẻ mã phòng để mời bạn bè cùng tham gia."
         actions={
@@ -249,13 +280,19 @@ export default function WaitingRoom() {
               <span className="code-stamp-value mono">{room.roomCode}</span>
               <Icon name="copy" />
             </button>
-            <button
-              className="btn btn-quiet"
-              disabled={disabled}
-              onClick={() => void quizSocket.leaveRoom()}
-            >
-              Rời phòng
-            </button>
+            {playing ? (
+              <Link className="btn btn-primary" to="/play">
+                Vào màn hình trận
+              </Link>
+            ) : (
+              <button
+                className="btn btn-quiet"
+                disabled={disabled}
+                onClick={() => void quizSocket.leaveRoom()}
+              >
+                Rời phòng
+              </button>
+            )}
           </>
         }
       />
@@ -295,7 +332,7 @@ export default function WaitingRoom() {
                       <span>{member.online ? 'Trực tuyến' : 'Đang chờ kết nối lại'}</span>
                     </div>
                   </div>
-                  {isHost && member.userId !== user.id && (
+                  {isHost && !playing && member.userId !== user.id && (
                     <div className="member-actions">
                       {!member.isGuest && member.online && (
                         <button
@@ -349,13 +386,20 @@ export default function WaitingRoom() {
         <aside className="lobby-side">
           {isHost && room.status === 'WAITING' && (
             <RoomConfigForm
-              key={`${room.id}-${room.quizSetId}-${room.questionTimeMs}-${room.shuffleChoices}`}
+              key={`${room.id}-${room.quizSetId}-${room.questionTimeMs}-${room.shuffleChoices}-${room.useRoomTime}`}
               room={room}
               disabled={disabled}
             />
           )}
           {!isHost && (
-            <p className="note">Xáo thứ tự đáp án: {room.shuffleChoices ? 'Bật' : 'Tắt'}</p>
+            <p className="note">
+              Xáo thứ tự đáp án: {room.shuffleChoices ? 'Bật' : 'Tắt'}
+              <br />
+              Thời gian mỗi câu:{' '}
+              {room.useRoomTime
+                ? `${room.questionTimeMs / 1000} giây cho mọi câu`
+                : `theo đề (câu để trống: ${room.questionTimeMs / 1000} giây)`}
+            </p>
           )}
           <InvitePanel roomCode={room.roomCode} onCopy={() => void copy()} />
           <section className="panel panel-quiet">
@@ -393,7 +437,7 @@ export default function WaitingRoom() {
               </button>
               <button
                 className={`btn ${confirm.kind === 'kick' ? 'btn-danger' : 'btn-primary'}`}
-                disabled={disabled}
+                disabled={actionsDisabled}
                 onClick={() => {
                   quizSocket.send({
                     type: confirm.kind === 'kick' ? 'KICK_MEMBER' : 'TRANSFER_HOST',

@@ -46,7 +46,8 @@ public class RoomService {
     long roomVersion,
     Long quizSetId,
     int questionTimeMs,
-    boolean shuffleChoices
+    boolean shuffleChoices,
+    boolean useRoomTime
   ) {}
 
   public record Change(String roomId, List<Long> recipients, Long kicked, boolean closed) {}
@@ -438,7 +439,8 @@ public class RoomService {
     String roomId,
     long quizSetId,
     int questionTimeMs,
-    Boolean shuffleChoices
+    Boolean shuffleChoices,
+    Boolean useRoomTime
   ) {
     tx.executeWithoutResult(transactionStatus -> {
       var room = lockRoom(roomId);
@@ -453,12 +455,14 @@ public class RoomService {
       db.update(
         """
         update rooms
-        set quiz_set_id = ?, question_time_ms = ?, shuffle_choices = coalesce(?, shuffle_choices)
+        set quiz_set_id = ?, question_time_ms = ?, shuffle_choices = coalesce(?, shuffle_choices),
+            use_room_time = coalesce(?, use_room_time)
         where id = ?
         """,
         quizSetId,
         questionTimeMs,
         shuffleChoices,
+        useRoomTime,
         roomId
       );
     });
@@ -530,7 +534,7 @@ public class RoomService {
   public Snapshot snapshot(String id, long version, LongPredicate online) {
     return tx.execute(s -> {
       var r = db.queryForMap(
-        "SELECT id,room_code,title,status,visibility,password_hash IS NOT NULL has_password,host_user_id,max_players, quiz_set_id, question_time_ms, cast(shuffle_choices as unsigned) shuffle_choices FROM rooms WHERE id=?",
+        "SELECT id,room_code,title,status,visibility,password_hash IS NOT NULL has_password,host_user_id,max_players, quiz_set_id, question_time_ms, cast(shuffle_choices as unsigned) shuffle_choices, cast(use_room_time as unsigned) use_room_time FROM rooms WHERE id=?",
         id
       );
       var m = db.query(
@@ -559,7 +563,8 @@ public class RoomService {
         version,
         quizSetId,
         questionTimeMs,
-        ((Number) r.get("shuffle_choices")).intValue() != 0
+        ((Number) r.get("shuffle_choices")).intValue() != 0,
+        ((Number) r.get("use_room_time")).intValue() != 0
       );
     });
   }

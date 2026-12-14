@@ -64,6 +64,7 @@ export class PreviewConnection {
       quizSetId: null,
       questionTimeMs: 30000,
       shuffleChoices: true,
+      useRoomTime: false,
       members: [
         { ...user, online: true },
         { userId: 2, displayName: 'Quang Huy', isGuest: false, online: true },

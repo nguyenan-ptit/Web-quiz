@@ -5,7 +5,7 @@ import { Icon } from './icons';
 export function StartGameControl({ disabled, hasOtherPlayer }: { disabled: boolean; hasOtherPlayer: boolean }) {
   const [hostPlays, setHostPlays] = useState(false);
   return (
-    <div className="form">
+    <div className="form start-control">
       <label className="field">
         <span className="field-label">Vai trò của bạn trong trận</span>
         <select value={hostPlays ? 'play' : 'watch'} onChange={e => setHostPlays(e.target.value === 'play')}>
@@ -14,7 +14,7 @@ export function StartGameControl({ disabled, hasOtherPlayer }: { disabled: boole
         </select>
       </label>
       {!hasOtherPlayer && !hostPlays && <p className="field-hint">Mời thêm người chơi hoặc chọn tham gia để bắt đầu.</p>}
-      <button type="button" className="btn btn-primary btn-lg" disabled={disabled || (!hasOtherPlayer && !hostPlays)}
+      <button type="button" className="btn btn-primary btn-lg btn-block" disabled={disabled || (!hasOtherPlayer && !hostPlays)}
         onClick={() => quizSocket.send({ type: 'START_GAME', payload: { hostPlays } })}>
         Bắt đầu trận <Icon name="arrowRight" />
       </button>

@@ -106,6 +106,7 @@ export default function HistoryPage() {
                   <td className="cell-action">
                     <Link
                       to={`/games/${g.id}/result`}
+                      state={{ from: 'history' }}
                       className="btn btn-sm btn-quiet"
                       aria-label={`Xem kết quả trận ${g.quizTitle} lúc ${fmtDateTime(g.startedAt)}`}
                     >

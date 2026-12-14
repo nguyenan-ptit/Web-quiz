@@ -527,11 +527,11 @@ public class GameService {
         " q.type," +
         " q.content," +
         " q.image_url," +
-        " coalesce(q.time_limit_ms, g.question_time_ms)," +
+        " case when r.use_room_time then g.question_time_ms else coalesce(q.time_limit_ms, g.question_time_ms) end," +
         " q.points," +
         " q.explanation," +
         " row_number() over (order by q.position, q.id) " +
-        "from questions q join games g on g.id = ? where q.quiz_set_id = g.quiz_set_id and q.deleted_At is null",
+        "from questions q join games g on g.id = ? join rooms r on r.id = g.room_id where q.quiz_set_id = g.quiz_set_id and q.deleted_At is null",
       gameId
     );
     db.update(

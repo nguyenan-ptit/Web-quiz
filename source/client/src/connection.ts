@@ -16,6 +16,8 @@ export type Room = {
   quizSetId: number | null;
   questionTimeMs: number;
   shuffleChoices: boolean;
+  /** true: mọi câu dùng thời gian của phòng; false: câu có thời gian riêng trong đề thì dùng thời gian đó. */
+  useRoomTime: boolean;
 };
 export type Event = { type: string; requestId: string | null; serverTime: number; payload: any };
 /** Tin chat gắn với roomId: CHAT_HISTORY có thể đến trước ROOM_STATE nên không phụ thuộc vào room. */

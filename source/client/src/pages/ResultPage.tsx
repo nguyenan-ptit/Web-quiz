@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { gameApi } from '../lib/game-api';
 import {
@@ -22,6 +22,8 @@ export default function ResultPage() {
   const { id = '' } = useParams();
   const me = useAuth((s) => s.user)!;
   const room = useLive((s) => s.room);
+  // Mở từ trang Lịch sử thì chỉ xem lại, không hiện nút điều hướng.
+  const fromHistory = (useLocation().state as { from?: string } | null)?.from === 'history';
   const {
     data: game,
     error,
@@ -52,22 +54,15 @@ export default function ResultPage() {
         }
         title={game.quizTitleSnapshot}
         actions={
-          <>
-            {!me.isGuest && (
-              <Link className="btn btn-quiet" to="/history">
-                Lịch sử
-              </Link>
-            )}
-            {backToRoom ? (
-              <Link className="btn btn-primary" to={`/rooms/${room.roomCode}`}>
-                Về phòng chờ để chơi lại
-              </Link>
-            ) : (
-              <Link className="btn btn-primary" to="/lobby">
-                Về sảnh
-              </Link>
-            )}
-          </>
+          fromHistory ? undefined : backToRoom ? (
+            <Link className="btn btn-primary" to={`/rooms/${room.roomCode}`}>
+              Về phòng chờ để chơi lại
+            </Link>
+          ) : (
+            <Link className="btn btn-primary" to="/lobby">
+              Về sảnh
+            </Link>
+          )
         }
       />
       {game.status !== 'FINISHED' && (

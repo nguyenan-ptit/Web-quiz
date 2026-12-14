@@ -61,7 +61,8 @@ export class BackendRoomSocket {
             ? state.chat.messages
             : NO_MESSAGES,
       });
-      if (state.message && state.message !== this.lastMessage) notify(state.message, 'info');
+      if (state.message && state.message !== this.lastMessage)
+        notify(state.message, this.lastEvent === 'ERROR' ? 'error' : 'info');
       this.lastMessage = state.message;
       // Leave/kick/closed is acknowledged before navigating away.
       if (
@@ -258,7 +259,8 @@ export class BackendRoomSocket {
     } catch (error) {
       const message = (error as Error).message;
       useLive.setState({ roomError: message });
-      notify(message, 'error');
+      // Lỗi server (ERROR) đã được kết nối hiện thành thông báo; chỉ báo thêm lỗi phía client.
+      if (this.transport.getSnapshot().message !== message) notify(message, 'error');
       return false;
     }
   }

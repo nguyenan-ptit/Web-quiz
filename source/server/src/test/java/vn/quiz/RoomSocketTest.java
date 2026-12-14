@@ -115,7 +115,8 @@ class RoomSocketTest {
         i.getArgument(1),
         null,
         30000,
-        true
+        true,
+        false
       )
     );
   }
@@ -252,7 +253,8 @@ class RoomSocketTest {
         1,
         null,
         30000,
-        true
+        true,
+        false
       )
     );
     long deadline = clock.millis() + 12000;

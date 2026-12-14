@@ -343,7 +343,7 @@ function FinalStandings({
             Về phòng chờ
           </Link>
         )}
-        <Link className="btn" to={`/games/${game.gameId}/result`}>
+        <Link className="btn" to={`/games/${game.gameId}/result?tab=review`}>
           Xem lại từng câu
         </Link>
       </div>

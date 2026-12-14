@@ -1621,6 +1621,11 @@ input[aria-invalid='true'] {
   padding-top: 18px;
   border-top: 1px solid var(--rule);
 }
+/* Khối chọn vai trò + nút bắt đầu chiếm hết chiều ngang, thẳng hàng với form cấu hình phía trên. */
+.start-control {
+  flex: 1;
+  min-width: 0;
+}
 .chat {
   display: flex;
   flex-direction: column;

@@ -98,6 +98,8 @@ export interface RoomConfig {
   shuffleQuestions: boolean;
   shuffleChoices: boolean;
   streakBonus: boolean;
+  /** Chỉ backend thật: mọi câu dùng thời gian của phòng thay vì thời gian riêng trong đề. */
+  useRoomTime?: boolean;
 }
 
 export interface Room extends RoomConfig {

@@ -424,12 +424,19 @@ public class RoomSocket extends TextWebSocketHandler {
           "BAD_REQUEST",
           "Tùy chọn xáo đáp án phải là true hoặc false."
         );
+        JsonNode roomTime = p.get("useRoomTime");
+        require(
+          roomTime == null || roomTime.isBoolean(),
+          "BAD_REQUEST",
+          "Nguồn thời gian mỗi câu phải là true hoặc false."
+        );
         rooms.updateConfig(
           user,
           room,
           quizSetId,
           questionTimeMs,
-          shuffle == null ? null : shuffle.booleanValue()
+          shuffle == null ? null : shuffle.booleanValue(),
+          roomTime == null ? null : roomTime.booleanValue()
         );
         var snapshot = rooms.snapshot(room, version.incrementAndGet(), this::online);
         broadcast(snapshot, user);
