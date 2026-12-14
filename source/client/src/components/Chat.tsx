@@ -47,8 +47,16 @@ export function Chat({
 
   return (
     <div className="chat">
-      <div className="chat-list" ref={listRef} role="log" aria-live="polite" aria-label="Tin nhắn trong phòng">
-        {messages.length === 0 && <div className="muted small chat-empty">Chưa có tin nhắn. Chào cả phòng một câu nhé!</div>}
+      <div
+        className="chat-list"
+        ref={listRef}
+        role="log"
+        aria-live="polite"
+        aria-label="Tin nhắn trong phòng"
+      >
+        {messages.length === 0 && (
+          <div className="muted small chat-empty">Chưa có tin nhắn. Chào cả phòng một câu nhé!</div>
+        )}
         {messages.map((m, i) => {
           if (m.userId === 0)
             return (
@@ -58,7 +66,10 @@ export function Chat({
             );
           const grouped = i > 0 && messages[i - 1].userId === m.userId;
           return (
-            <div key={m.id} className={`chat-msg ${m.userId === meId ? 'mine' : ''} ${grouped ? 'grouped' : ''}`}>
+            <div
+              key={m.id}
+              className={`chat-msg ${m.userId === meId ? 'mine' : ''} ${grouped ? 'grouped' : ''}`}
+            >
               {!grouped && (
                 <div className="chat-meta">
                   <span className="chat-author">{m.userId === meId ? 'Bạn' : m.displayName}</span>

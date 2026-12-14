@@ -22,7 +22,8 @@ export default function ProfilePage() {
   });
   const change = useMutation({
     mutationFn: () => {
-      if (pw.newPassword !== pw.confirm) return Promise.reject(new Error('Mật khẩu nhập lại chưa khớp. Hãy gõ lại mật khẩu mới.'));
+      if (pw.newPassword !== pw.confirm)
+        return Promise.reject(new Error('Mật khẩu nhập lại chưa khớp. Hãy gõ lại mật khẩu mới.'));
       return userApi.changePassword(pw);
     },
     onSuccess: () => {
@@ -39,7 +40,9 @@ export default function ProfilePage() {
           <div className="kicker">Hồ sơ</div>
           <h1>{user.displayName}</h1>
           <div className="muted">
-            <span translate="no">@{user.username}</span> · {user.role === 'ADMIN' ? 'quản trị viên' : 'người dùng'} · tham gia {fmtDateTime(user.createdAt)}
+            <span translate="no">@{user.username}</span> ·{' '}
+            {user.role === 'ADMIN' ? 'quản trị viên' : 'người dùng'} · tham gia{' '}
+            {fmtDateTime(user.createdAt)}
           </div>
         </div>
       </header>
@@ -57,11 +60,26 @@ export default function ProfilePage() {
         </h2>
         <label className="field">
           <span className="field-label">Tên hiển thị</span>
-          <input name="displayName" value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={30} required autoComplete="nickname" />
+          <input
+            name="displayName"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            maxLength={30}
+            required
+            autoComplete="nickname"
+          />
         </label>
         <label className="field">
           <span className="field-label">Email</span>
-          <input name="email" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" spellCheck={false} />
+          <input
+            name="email"
+            type="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            spellCheck={false}
+          />
         </label>
         <ErrorBox error={save.error} />
         <div className="form-actions">
@@ -82,10 +100,24 @@ export default function ProfilePage() {
         <h2 id="pw-h" className="panel-title">
           Đổi mật khẩu
         </h2>
-        <input type="text" name="username" autoComplete="username" value={user.username ?? ''} readOnly hidden />
+        <input
+          type="text"
+          name="username"
+          autoComplete="username"
+          value={user.username ?? ''}
+          readOnly
+          hidden
+        />
         <label className="field">
           <span className="field-label">Mật khẩu hiện tại</span>
-          <input type="password" name="current-password" autoComplete="current-password" value={pw.oldPassword} onChange={(e) => setPw({ ...pw, oldPassword: e.target.value })} required />
+          <input
+            type="password"
+            name="current-password"
+            autoComplete="current-password"
+            value={pw.oldPassword}
+            onChange={(e) => setPw({ ...pw, oldPassword: e.target.value })}
+            required
+          />
         </label>
         <div className="grid-2">
           <label className="field">
@@ -103,7 +135,14 @@ export default function ProfilePage() {
           </label>
           <label className="field">
             <span className="field-label">Nhập lại mật khẩu mới</span>
-            <input type="password" name="confirm-password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
+            <input
+              type="password"
+              name="confirm-password"
+              autoComplete="new-password"
+              value={pw.confirm}
+              onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
+              required
+            />
           </label>
         </div>
         <ErrorBox error={change.error} />

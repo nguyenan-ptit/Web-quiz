@@ -57,9 +57,15 @@ export default function SharedQuizSetPage() {
               Mở trình soạn
             </Link>
           ) : me.isGuest ? (
-            <span className="note">Khách chỉ xem được. Đăng ký tài khoản để sao chép bộ đề này.</span>
+            <span className="note">
+              Khách chỉ xem được. Đăng ký tài khoản để sao chép bộ đề này.
+            </span>
           ) : (
-            <button className="btn btn-primary" disabled={copy.isPending} onClick={() => copy.mutate()}>
+            <button
+              className="btn btn-primary"
+              disabled={copy.isPending}
+              onClick={() => copy.mutate()}
+            >
               <Icon name="copy" /> {copy.isPending ? 'Đang sao chép…' : 'Sao chép về kho'}
             </button>
           )
@@ -67,7 +73,8 @@ export default function SharedQuizSetPage() {
       />
       <ErrorBox error={copy.error} />
       <p className="muted small">
-        {set.questionCount} câu · {set.playCount} trận đã chơi · cập nhật {fmtDateTime(set.updatedAt)}.{' '}
+        {set.questionCount} câu · {set.playCount} trận đã chơi · cập nhật{' '}
+        {fmtDateTime(set.updatedAt)}.{' '}
         {!mine && 'Đáp án được ẩn; sao chép về kho để chỉnh sửa hoặc dùng trong phòng của bạn.'}
       </p>
 

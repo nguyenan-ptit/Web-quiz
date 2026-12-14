@@ -99,7 +99,8 @@ function makeGuest(displayName: string, id = db.seq.user++): User {
 function requireUser(opts: { noGuest?: boolean; admin?: boolean } = {}): User {
   const u = resolveToken(getToken());
   if (!u) throw new ApiError('UNAUTHENTICATED', 'Phiên đăng nhập đã hết hạn');
-  if (opts.noGuest && u.isGuest) throw new ApiError('FORBIDDEN', 'Khách không dùng được chức năng này');
+  if (opts.noGuest && u.isGuest)
+    throw new ApiError('FORBIDDEN', 'Khách không dùng được chức năng này');
   if (opts.admin && u.role !== 'ADMIN') throw new ApiError('FORBIDDEN', 'Chỉ admin');
   return u;
 }
@@ -125,7 +126,8 @@ export const authApi = {
       const username = input.username.trim();
       if (!/^[a-zA-Z0-9_]{3,32}$/.test(username))
         throw new ApiError('BAD_REQUEST', 'Tên đăng nhập 3–32 ký tự, chỉ gồm chữ, số, gạch dưới');
-      if (input.password.length < 8) throw new ApiError('BAD_REQUEST', 'Mật khẩu tối thiểu 8 ký tự');
+      if (input.password.length < 8)
+        throw new ApiError('BAD_REQUEST', 'Mật khẩu tối thiểu 8 ký tự');
       if (db.users.some((u) => u.username?.toLowerCase() === username.toLowerCase()))
         throw new ApiError('BAD_REQUEST', 'Tên đăng nhập đã tồn tại');
       if (db.users.some((u) => u.email?.toLowerCase() === input.email.trim().toLowerCase()))
@@ -151,7 +153,9 @@ export const authApi = {
   /** POST /api/auth/login */
   login(input: { username: string; password: string }) {
     return handle(() => {
-      const u = db.users.find((x) => x.username?.toLowerCase() === input.username.trim().toLowerCase());
+      const u = db.users.find(
+        (x) => x.username?.toLowerCase() === input.username.trim().toLowerCase(),
+      );
       if (!u || db.passwords[u.id] !== input.password)
         throw new ApiError('UNAUTHENTICATED', 'Sai tên đăng nhập hoặc mật khẩu');
       if (u.status === 'LOCKED') throw new ApiError('FORBIDDEN', 'Tài khoản đã bị khóa');
@@ -165,7 +169,8 @@ export const authApi = {
   guest(input: { displayName: string }) {
     return handle(() => {
       const name = input.displayName.trim();
-      if (name.length < 2 || name.length > 30) throw new ApiError('BAD_REQUEST', 'Tên hiển thị 2–30 ký tự');
+      if (name.length < 2 || name.length > 30)
+        throw new ApiError('BAD_REQUEST', 'Tên hiển thị 2–30 ký tự');
       const u = makeGuest(name);
       const token = issueToken(u);
       setToken(token);
@@ -203,8 +208,10 @@ export const userApi = {
   changePassword(input: { oldPassword: string; newPassword: string }) {
     return handle(() => {
       const u = requireUser({ noGuest: true });
-      if (db.passwords[u.id] !== input.oldPassword) throw new ApiError('BAD_REQUEST', 'Mật khẩu hiện tại không đúng');
-      if (input.newPassword.length < 8) throw new ApiError('BAD_REQUEST', 'Mật khẩu mới tối thiểu 8 ký tự');
+      if (db.passwords[u.id] !== input.oldPassword)
+        throw new ApiError('BAD_REQUEST', 'Mật khẩu hiện tại không đúng');
+      if (input.newPassword.length < 8)
+        throw new ApiError('BAD_REQUEST', 'Mật khẩu mới tối thiểu 8 ký tự');
       db.passwords[u.id] = input.newPassword;
       return true;
     });
@@ -266,7 +273,8 @@ function ownedSet(id: number): QuizSet {
   const u = requireUser({ noGuest: true });
   const s = liveSets().find((x) => x.id === id);
   if (!s) throw new ApiError('NOT_FOUND', 'Không tìm thấy bộ đề');
-  if (s.ownerId !== u.id) throw new ApiError('FORBIDDEN', 'Chỉ chủ sở hữu được thao tác bộ đề này (BR08)');
+  if (s.ownerId !== u.id)
+    throw new ApiError('FORBIDDEN', 'Chỉ chủ sở hữu được thao tác bộ đề này (BR08)');
   return s;
 }
 
@@ -287,7 +295,8 @@ export function validateQuestion(q: QuestionInput): string | null {
   if (q.choices.some((c) => !c.content.trim())) return 'Lựa chọn không được để trống';
   const correct = q.choices.filter((c) => c.isCorrect).length;
   if (q.type === 'TRUE_FALSE' && q.choices.length !== 2) return 'Câu đúng/sai có đúng 2 lựa chọn';
-  if ((q.type === 'SINGLE' || q.type === 'TRUE_FALSE') && correct !== 1) return 'Câu này phải có đúng 1 đáp án đúng';
+  if ((q.type === 'SINGLE' || q.type === 'TRUE_FALSE') && correct !== 1)
+    return 'Câu này phải có đúng 1 đáp án đúng';
   if (q.type === 'MULTIPLE' && correct < 1) return 'Câu nhiều đáp án cần ít nhất 1 đáp án đúng';
   if (q.timeLimitMs != null && (q.timeLimitMs < 5000 || q.timeLimitMs > 300000))
     return 'Thời gian mỗi câu từ 5 đến 300 giây';
@@ -390,7 +399,10 @@ export const quizSetApi = {
   enableShare(id: number) {
     return handle(() => {
       const s = ownedSet(id);
-      s.shareCode ??= Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
+      s.shareCode ??= Array.from(
+        crypto.getRandomValues(new Uint8Array(8)),
+        (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32],
+      ).join('');
       return { shareCode: s.shareCode };
     });
   },
@@ -411,7 +423,12 @@ export const quizSetApi = {
       return {
         set: toSummary(s),
         mine: s.ownerId === u.id,
-        questions: s.questions.map((q) => ({ position: q.position, type: q.type, content: q.content, choiceCount: q.choices.length })),
+        questions: s.questions.map((q) => ({
+          position: q.position,
+          type: q.type,
+          content: q.content,
+          choiceCount: q.choices.length,
+        })),
       };
     });
   },
@@ -501,7 +518,10 @@ export const quizSetApi = {
   importCsv(setId: number, csv: string) {
     return handle(() => {
       const s = ownedSet(setId);
-      const lines = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const lines = csv
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
       const errors: string[] = [];
       const retryRows: string[] = [];
       let added = 0;
@@ -522,7 +542,9 @@ export const quizSetApi = {
         const correct = rest[correctIdx].split('|').map(Number);
         const timeSec = Number(rest[correctIdx + 1]) || null;
         const input: QuestionInput = {
-          type: (['SINGLE', 'MULTIPLE', 'TRUE_FALSE'].includes(type) ? type : 'SINGLE') as QuestionType,
+          type: (['SINGLE', 'MULTIPLE', 'TRUE_FALSE'].includes(type)
+            ? type
+            : 'SINGLE') as QuestionType,
           content: content ?? '',
           imageUrl: null,
           timeLimitMs: timeSec ? timeSec * 1000 : null,
@@ -569,7 +591,9 @@ export const quizSetApi = {
         for (const g of games) {
           const gq = g.questions.find((x) => x.sourceQuestionId === q.id);
           if (!gq) continue;
-          for (const r of g.rounds.filter((x) => x.gameQuestionId === gq.id && x.status !== 'ACTIVE' && x.status !== 'CANCELLED')) {
+          for (const r of g.rounds.filter(
+            (x) => x.gameQuestionId === gq.id && x.status !== 'ACTIVE' && x.status !== 'CANCELLED',
+          )) {
             attempts++;
             if (r.status === 'CORRECT') correct++;
             if (r.status === 'TIMEOUT') timeouts++;
@@ -592,9 +616,16 @@ export const quizSetApi = {
       });
       const playerCount = games.reduce((n, g) => n + g.players.length, 0);
       const avgScore = playerCount
-        ? games.reduce((n, g) => n + g.players.reduce((m, p) => m + p.totalScore, 0), 0) / playerCount
+        ? games.reduce((n, g) => n + g.players.reduce((m, p) => m + p.totalScore, 0), 0) /
+          playerCount
         : 0;
-      return { set: toSummary(s), gameCount: games.length, playerCount, avgScore, questions: stats };
+      return {
+        set: toSummary(s),
+        gameCount: games.length,
+        playerCount,
+        avgScore,
+        questions: stats,
+      };
     });
   },
 };
@@ -626,7 +657,9 @@ export const gameApi = {
       const u = requireUser({ noGuest: true });
       return db.games
         .filter((g) => g.status !== 'RUNNING')
-        .filter((g) => (role === 'host' ? g.startedBy === u.id : g.players.some((p) => p.userId === u.id)))
+        .filter((g) =>
+          role === 'host' ? g.startedBy === u.id : g.players.some((p) => p.userId === u.id),
+        )
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
         .map((g) => toHistoryItem(g, u.id));
     });

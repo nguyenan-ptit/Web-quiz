@@ -1,8 +1,12 @@
-import {
-  quizSetApi as mockQuizSetApi,
-  type QuestionInput,
-} from '../mock/api';
-import type { Question, QuestionStat, QuizSet, QuizSetSummary, SharedQuizSet, Visibility } from '../types';
+import { quizSetApi as mockQuizSetApi, type QuestionInput } from '../mock/api';
+import type {
+  Question,
+  QuestionStat,
+  QuizSet,
+  QuizSetSummary,
+  SharedQuizSet,
+  Visibility,
+} from '../types';
 import { apiFetch } from './http';
 import { mockEnabled } from './runtime';
 
@@ -15,7 +19,8 @@ export function validateQuestion(q: QuestionInput): string | null {
   if (q.choices.some((c) => !c.content.trim())) return 'Lựa chọn không được để trống';
   const correct = q.choices.filter((c) => c.isCorrect).length;
   if (q.type === 'TRUE_FALSE' && q.choices.length !== 2) return 'Câu đúng/sai có đúng 2 lựa chọn';
-  if ((q.type === 'SINGLE' || q.type === 'TRUE_FALSE') && correct !== 1) return 'Câu này phải có đúng 1 đáp án đúng';
+  if ((q.type === 'SINGLE' || q.type === 'TRUE_FALSE') && correct !== 1)
+    return 'Câu này phải có đúng 1 đáp án đúng';
   if (q.type === 'MULTIPLE' && correct < 1) return 'Câu nhiều đáp án cần ít nhất 1 đáp án đúng';
   if (q.timeLimitMs != null && (q.timeLimitMs < 5000 || q.timeLimitMs > 300000))
     return 'Thời gian mỗi câu từ 5 đến 300 giây';
@@ -36,11 +41,9 @@ export const quizSetApi: typeof mockQuizSetApi = mockEnabled
       list: (scope: 'mine' | 'public') =>
         apiFetch<QuizSetSummary[]>(`/api/quiz-sets?scope=${encodeURIComponent(scope)}`),
 
-      selectable: () =>
-        apiFetch<QuizSetSummary[]>('/api/quiz-sets?scope=selectable'),
+      selectable: () => apiFetch<QuizSetSummary[]>('/api/quiz-sets?scope=selectable'),
 
-      get: (id: number) =>
-        apiFetch<QuizSet>(`/api/quiz-sets/${id}/questions`),
+      get: (id: number) => apiFetch<QuizSet>(`/api/quiz-sets/${id}/questions`),
 
       create: (input: { title: string; description: string; visibility: Visibility }) =>
         apiFetch<QuizSet>('/api/quiz-sets', { method: 'POST', body: input }),
@@ -68,7 +71,9 @@ export const quizSetApi: typeof mockQuizSetApi = mockEnabled
         apiFetch<SharedQuizSet>(`/api/shared/${encodeURIComponent(code)}`),
 
       copyShared: (code: string) =>
-        apiFetch<QuizSetSummary>(`/api/shared/${encodeURIComponent(code)}/copy`, { method: 'POST' }),
+        apiFetch<QuizSetSummary>(`/api/shared/${encodeURIComponent(code)}/copy`, {
+          method: 'POST',
+        }),
 
       addQuestion: (setId: number, input: QuestionInput) =>
         apiFetch<Question>(`/api/quiz-sets/${setId}/questions`, { method: 'POST', body: input }),

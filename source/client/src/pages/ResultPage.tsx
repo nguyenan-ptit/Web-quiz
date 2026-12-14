@@ -2,7 +2,14 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { gameApi } from '../lib/game-api';
-import { fmtDateTime, fmtDuration, GAME_STATUS_LABEL, MODE_LABEL, QTYPE_LABEL, ROUND_LABEL } from '../lib/format';
+import {
+  fmtDateTime,
+  fmtDuration,
+  GAME_STATUS_LABEL,
+  MODE_LABEL,
+  QTYPE_LABEL,
+  ROUND_LABEL,
+} from '../lib/format';
 import { useAuth } from '../store/auth';
 import { useLive } from '../store/live';
 import type { Game, GamePlayer } from '../types';
@@ -15,7 +22,11 @@ export default function ResultPage() {
   const { id = '' } = useParams();
   const me = useAuth((s) => s.user)!;
   const room = useLive((s) => s.room);
-  const { data: game, error, isLoading } = useQuery({ queryKey: ['game', id], queryFn: () => gameApi.get(id) });
+  const {
+    data: game,
+    error,
+    isLoading,
+  } = useQuery({ queryKey: ['game', id], queryFn: () => gameApi.get(id) });
   const [tab, setTab] = useUrlState('tab', 'rank', TABS);
 
   if (isLoading) return <Spinner />;
@@ -35,8 +46,8 @@ export default function ResultPage() {
       <PageHeader
         kicker={
           <>
-            Kết quả · phòng <span translate="no">{game.roomCode}</span> · {MODE_LABEL[game.mode]} · {fmtDateTime(game.startedAt)} ·{' '}
-            {fmtDuration(game.startedAt, game.endedAt)}
+            Kết quả · phòng <span translate="no">{game.roomCode}</span> · {MODE_LABEL[game.mode]} ·{' '}
+            {fmtDateTime(game.startedAt)} · {fmtDuration(game.startedAt, game.endedAt)}
           </>
         }
         title={game.quizTitleSnapshot}
@@ -103,7 +114,11 @@ export default function ResultPage() {
         ]}
       />
 
-      {tab === 'rank' ? <Standings players={players} game={game} meId={me.id} /> : <Review game={game} player={mine ?? players[0]} />}
+      {tab === 'rank' ? (
+        <Standings players={players} game={game} meId={me.id} />
+      ) : (
+        <Review game={game} player={mine ?? players[0]} />
+      )}
     </div>
   );
 }
@@ -114,7 +129,10 @@ function Standings({ players, game, meId }: { players: GamePlayer[]; game: Game;
     <div className="panel panel-flush">
       <ol className="final-list">
         {players.map((p) => (
-          <li key={p.id} className={`final-row ${p.userId === meId ? 'is-me' : ''} ${p.finalRank != null && p.finalRank <= 3 ? `top top-${p.finalRank}` : ''}`}>
+          <li
+            key={p.id}
+            className={`final-row ${p.userId === meId ? 'is-me' : ''} ${p.finalRank != null && p.finalRank <= 3 ? `top top-${p.finalRank}` : ''}`}
+          >
             <span className="final-rank num">{p.finalRank ?? '—'}</span>
             <Avatar name={p.displayName} id={p.userId} size={34} />
             <div className="final-main">
@@ -146,7 +164,10 @@ function Review({ game, player }: { game: Game; player: GamePlayer }) {
       game.questions
         .slice()
         .sort((a, b) => a.position - b.position)
-        .map((q) => ({ q, r: game.rounds.find((x) => x.gameQuestionId === q.id && x.gamePlayerId === target.id) })),
+        .map((q) => ({
+          q,
+          r: game.rounds.find((x) => x.gameQuestionId === q.id && x.gamePlayerId === target.id),
+        })),
     [game, target.id],
   );
   return (
@@ -163,7 +184,9 @@ function Review({ game, player }: { game: Game; player: GamePlayer }) {
       </label>
       {rows.map(({ q, r }, i) => {
         const status = r?.status ?? 'CANCELLED';
-        const took = r?.answeredAt ? (Date.parse(r.answeredAt) - Date.parse(r.startedAt)) / 1000 : null;
+        const took = r?.answeredAt
+          ? (Date.parse(r.answeredAt) - Date.parse(r.startedAt)) / 1000
+          : null;
         return (
           <article key={q.id} className={`review review-${status}`}>
             <header className="review-head">
@@ -171,7 +194,12 @@ function Review({ game, player }: { game: Game; player: GamePlayer }) {
               <span className="muted">{QTYPE_LABEL[q.type]}</span>
               <span className={`review-status st-${status}`}>{ROUND_LABEL[status]}</span>
               <span className="review-score num">
-                {took != null && <span className="muted">{took.toFixed(1)}/{q.timeLimitMs / 1000} giây · </span>}+{r?.score ?? 0}
+                {took != null && (
+                  <span className="muted">
+                    {took.toFixed(1)}/{q.timeLimitMs / 1000} giây ·{' '}
+                  </span>
+                )}
+                +{r?.score ?? 0}
                 {r?.bonus ? ` (+${r.bonus})` : ''}
               </span>
             </header>
@@ -180,9 +208,16 @@ function Review({ game, player }: { game: Game; player: GamePlayer }) {
               {q.choices.map((c) => {
                 const picked = r?.choiceIds.includes(c.id);
                 return (
-                  <li key={c.id} className={`${c.isCorrect ? 'correct' : ''} ${picked && !c.isCorrect ? 'wrong' : ''}`}>
+                  <li
+                    key={c.id}
+                    className={`${c.isCorrect ? 'correct' : ''} ${picked && !c.isCorrect ? 'wrong' : ''}`}
+                  >
                     <span className="rc-mark" aria-hidden="true">
-                      {c.isCorrect ? <Icon name="check" size={14} /> : picked ? <Icon name="x" size={14} /> : null}
+                      {c.isCorrect ? (
+                        <Icon name="check" size={14} />
+                      ) : picked ? (
+                        <Icon name="x" size={14} />
+                      ) : null}
                     </span>
                     <span className="rc-text">{c.content}</span>
                     {picked && <span className="rc-you">đã chọn</span>}

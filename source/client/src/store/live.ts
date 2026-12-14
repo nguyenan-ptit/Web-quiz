@@ -1,9 +1,18 @@
 // Trạng thái thời gian thực (sảnh, phòng, trận) do socket đẩy về. Zustand giữ một bản duy nhất.
 import { create } from 'zustand';
 import type { QuestionResultPayload } from '../protocol';
-import type { ChatMessage, LeaderboardEntry, LobbyRoom, QuestionView, Room, RoomMode, User } from '../types';
+import type {
+  ChatMessage,
+  LeaderboardEntry,
+  LobbyRoom,
+  QuestionView,
+  Room,
+  RoomMode,
+  User,
+} from '../types';
 
-export type ConnStatus = 'IDLE' | 'CONNECTING' | 'AUTHENTICATING' | 'OPEN' | 'RECONNECTING' | 'REPLACED' | 'CLOSED';
+export type ConnStatus =
+  'IDLE' | 'CONNECTING' | 'AUTHENTICATING' | 'OPEN' | 'RECONNECTING' | 'REPLACED' | 'CLOSED';
 
 export interface LogEntry {
   id: number;
@@ -93,14 +102,30 @@ export const useLive = create<LiveState>(() => ({ ...initialLive }));
 let seq = 0;
 export function pushLog(dir: LogEntry['dir'], type: string, body: unknown) {
   useLive.setState((s) => ({
-    log: [...s.log.slice(-199), { id: ++seq, dir, type, at: Date.now(), body: JSON.stringify(body, (key, value) => /token|password/i.test(key) && key !== 'hasPassword' ? '[ẩn]' : value, 2) }],
+    log: [
+      ...s.log.slice(-199),
+      {
+        id: ++seq,
+        dir,
+        type,
+        at: Date.now(),
+        body: JSON.stringify(
+          body,
+          (key, value) => (/token|password/i.test(key) && key !== 'hasPassword' ? '[ẩn]' : value),
+          2,
+        ),
+      },
+    ],
   }));
 }
 
 export function notify(text: string, tone: Notice['tone'] = 'info') {
   const id = ++seq;
   useLive.setState((s) => ({ notices: [...s.notices, { id, text, tone }] }));
-  setTimeout(() => useLive.setState((s) => ({ notices: s.notices.filter((n) => n.id !== id) })), 4000);
+  setTimeout(
+    () => useLive.setState((s) => ({ notices: s.notices.filter((n) => n.id !== id) })),
+    4000,
+  );
 }
 
 export function navigateTo(to: string) {

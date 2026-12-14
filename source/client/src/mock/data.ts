@@ -21,17 +21,107 @@ export const DEMO_PASSWORD = 'QuizDemo@123';
 
 // ---------------------------------------------------------------- users
 const users: User[] = [
-  { id: 1, username: 'admin_demo', email: 'admin@quiz.local', displayName: 'Quản trị', role: 'ADMIN', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-01T08:00:00.000Z' },
-  { id: 2, username: 'vi_demo', email: 'vi@quiz.local', displayName: 'Vĩ', role: 'USER', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-01T08:05:00.000Z' },
-  { id: 3, username: 'an_demo', email: 'an@quiz.local', displayName: 'An', role: 'USER', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-01T08:10:00.000Z' },
-  { id: 4, username: 'huy_demo', email: 'huy@quiz.local', displayName: 'Huy', role: 'USER', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-01T08:15:00.000Z' },
-  { id: 5, username: null, email: null, displayName: 'Khách 01', role: 'USER', isGuest: true, status: 'ACTIVE', createdAt: '2026-11-12T09:00:00.000Z' },
+  {
+    id: 1,
+    username: 'admin_demo',
+    email: 'admin@quiz.local',
+    displayName: 'Quản trị',
+    role: 'ADMIN',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-01T08:00:00.000Z',
+  },
+  {
+    id: 2,
+    username: 'vi_demo',
+    email: 'vi@quiz.local',
+    displayName: 'Vĩ',
+    role: 'USER',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-01T08:05:00.000Z',
+  },
+  {
+    id: 3,
+    username: 'an_demo',
+    email: 'an@quiz.local',
+    displayName: 'An',
+    role: 'USER',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-01T08:10:00.000Z',
+  },
+  {
+    id: 4,
+    username: 'huy_demo',
+    email: 'huy@quiz.local',
+    displayName: 'Huy',
+    role: 'USER',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-01T08:15:00.000Z',
+  },
+  {
+    id: 5,
+    username: null,
+    email: null,
+    displayName: 'Khách 01',
+    role: 'USER',
+    isGuest: true,
+    status: 'ACTIVE',
+    createdAt: '2026-11-12T09:00:00.000Z',
+  },
   // Bổ sung: các tài khoản do "mock server" điều khiển như người chơi khác
-  { id: 6, username: 'lan_demo', email: 'lan@quiz.local', displayName: 'Lan', role: 'USER', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-03T10:00:00.000Z' },
-  { id: 7, username: 'minh_demo', email: 'minh@quiz.local', displayName: 'Minh', role: 'USER', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-03T11:00:00.000Z' },
-  { id: 8, username: 'tu_demo', email: 'tu@quiz.local', displayName: 'Tú', role: 'USER', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-04T09:30:00.000Z' },
-  { id: 9, username: 'ha_demo', email: 'ha@quiz.local', displayName: 'Hà', role: 'USER', isGuest: false, status: 'ACTIVE', createdAt: '2026-11-05T14:00:00.000Z' },
-  { id: 10, username: 'spam_bot', email: 'spam@quiz.local', displayName: 'Spam Bot', role: 'USER', isGuest: false, status: 'LOCKED', createdAt: '2026-11-08T02:00:00.000Z' },
+  {
+    id: 6,
+    username: 'lan_demo',
+    email: 'lan@quiz.local',
+    displayName: 'Lan',
+    role: 'USER',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-03T10:00:00.000Z',
+  },
+  {
+    id: 7,
+    username: 'minh_demo',
+    email: 'minh@quiz.local',
+    displayName: 'Minh',
+    role: 'USER',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-03T11:00:00.000Z',
+  },
+  {
+    id: 8,
+    username: 'tu_demo',
+    email: 'tu@quiz.local',
+    displayName: 'Tú',
+    role: 'USER',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-04T09:30:00.000Z',
+  },
+  {
+    id: 9,
+    username: 'ha_demo',
+    email: 'ha@quiz.local',
+    displayName: 'Hà',
+    role: 'USER',
+    isGuest: false,
+    status: 'ACTIVE',
+    createdAt: '2026-11-05T14:00:00.000Z',
+  },
+  {
+    id: 10,
+    username: 'spam_bot',
+    email: 'spam@quiz.local',
+    displayName: 'Spam Bot',
+    role: 'USER',
+    isGuest: false,
+    status: 'LOCKED',
+    createdAt: '2026-11-08T02:00:00.000Z',
+  },
 ];
 
 /** Mật khẩu của từng tài khoản (mock thay cho password_hash). */
@@ -109,7 +199,12 @@ const networkBasics: QDef[] = [
   {
     type: 'SINGLE',
     content: 'Giao thức nào ở tầng giao vận bảo đảm truyền tin cậy và đúng thứ tự?',
-    choices: [['TCP', true], ['UDP', false], ['IP', false], ['ICMP', false]],
+    choices: [
+      ['TCP', true],
+      ['UDP', false],
+      ['IP', false],
+      ['ICMP', false],
+    ],
     explanation: 'TCP dùng số thứ tự, báo nhận và truyền lại.',
   },
   {
@@ -133,139 +228,235 @@ const networkBasics: QDef[] = [
 ];
 
 const quizSets: QuizSet[] = [
-  quizSet(1, 2, 'Lập trình mạng cơ bản', 'TCP, WebSocket và HTTP', 'PUBLIC', '2026-11-02T10:00:00.000Z', [
-    ...networkBasics,
-    {
-      type: 'SINGLE',
-      content: 'Cổng mặc định của HTTPS là gì?',
-      choices: [['80', false], ['443', true], ['8080', false], ['22', false]],
-      explanation: 'HTTPS mặc định dùng cổng 443, HTTP dùng cổng 80.',
-    },
-    {
-      type: 'SINGLE',
-      content: 'Bắt tay ba bước của TCP gồm chuỗi gói nào?',
-      choices: [
-        ['SYN → SYN-ACK → ACK', true],
-        ['SYN → ACK → FIN', false],
-        ['HELLO → ACK → DATA', false],
-        ['ACK → SYN → SYN-ACK', false],
-      ],
-      explanation: 'Client gửi SYN, server trả SYN-ACK, client xác nhận ACK.',
-    },
-  ]),
-  quizSet(2, 3, 'Mạng máy tính – Mô hình OSI', 'Bảy tầng OSI và các giao thức tiêu biểu', 'PUBLIC', '2026-11-04T08:00:00.000Z', [
-    {
-      type: 'SINGLE',
-      content: 'Mô hình OSI có bao nhiêu tầng?',
-      choices: [['5', false], ['6', false], ['7', true], ['4', false]],
-      explanation: 'Physical, Data Link, Network, Transport, Session, Presentation, Application.',
-    },
-    {
-      type: 'SINGLE',
-      content: 'Router hoạt động chủ yếu ở tầng nào?',
-      choices: [['Tầng vật lý', false], ['Tầng liên kết dữ liệu', false], ['Tầng mạng', true], ['Tầng ứng dụng', false]],
-      explanation: 'Router định tuyến gói IP, thuộc tầng 3 (Network).',
-    },
-    {
-      type: 'MULTIPLE',
-      content: 'Những giao thức nào thuộc tầng ứng dụng?',
-      choices: [['HTTP', true], ['DNS', true], ['TCP', false], ['SMTP', true], ['ARP', false]],
-      explanation: 'TCP thuộc tầng giao vận; ARP nằm giữa tầng 2 và 3.',
-    },
-    {
-      type: 'TRUE_FALSE',
-      content: 'Địa chỉ MAC được dùng ở tầng liên kết dữ liệu.',
-      choices: TF(true),
-      timeLimitMs: 15000,
-    },
-    {
-      type: 'SINGLE',
-      content: 'Giao thức nào phân giải tên miền thành địa chỉ IP?',
-      choices: [['DHCP', false], ['DNS', true], ['FTP', false], ['NAT', false]],
-    },
-    {
-      type: 'TRUE_FALSE',
-      content: 'UDP có cơ chế truyền lại khi mất gói.',
-      choices: TF(false),
-      timeLimitMs: 15000,
-      explanation: 'UDP không có báo nhận hay truyền lại; ứng dụng phải tự xử lý.',
-    },
-  ]),
-  quizSet(3, 4, 'Java Socket', 'ServerSocket, luồng I/O và đa luồng trong Java', 'PUBLIC', '2026-11-06T13:00:00.000Z', [
-    {
-      type: 'SINGLE',
-      content: 'Phương thức nào của ServerSocket chờ và nhận một kết nối mới?',
-      choices: [['listen()', false], ['accept()', true], ['connect()', false], ['bind()', false]],
-      explanation: 'accept() chặn cho đến khi có client kết nối, trả về một Socket.',
-    },
-    {
-      type: 'MULTIPLE',
-      content: 'Cách nào giúp server phục vụ nhiều client cùng lúc?',
-      choices: [
-        ['Mỗi client một Thread', true],
-        ['Dùng ExecutorService (thread pool)', true],
-        ['Dùng NIO Selector', true],
-        ['Gọi accept() nhiều lần trên cùng một luồng mà không tạo luồng mới', false],
-      ],
-    },
-    {
-      type: 'TRUE_FALSE',
-      content: 'Socket.getInputStream() trả về luồng để đọc dữ liệu từ phía bên kia.',
-      choices: TF(true),
-      timeLimitMs: 15000,
-    },
-    {
-      type: 'SINGLE',
-      content: 'Ngoại lệ nào thường gặp khi kết nối tới cổng không có server lắng nghe?',
-      choices: [
-        ['ConnectException', true],
-        ['NullPointerException', false],
-        ['ClassCastException', false],
-        ['ArithmeticException', false],
-      ],
-    },
-    {
-      type: 'SINGLE',
-      content: 'Lớp nào dùng để gửi gói tin UDP trong Java?',
-      choices: [['DatagramSocket', true], ['ServerSocket', false], ['HttpClient', false], ['URLConnection', false]],
-      points: 150,
-    },
-  ]),
-  quizSet(4, 4, 'Ôn thi cuối kỳ (nháp)', 'Bộ đề riêng của Huy, chưa hoàn thiện', 'PRIVATE', '2026-11-11T20:00:00.000Z', [
-    {
-      type: 'SINGLE',
-      content: 'Lệnh nào kiểm tra kết nối tới một máy bằng ICMP?',
-      choices: [['ping', true], ['ls', false], ['ssh', false]],
-    },
-    {
-      type: 'TRUE_FALSE',
-      content: 'IPv6 dùng địa chỉ 128 bit.',
-      choices: TF(true),
-    },
-  ]),
-  quizSet(5, 7, 'JavaScript cơ bản', 'Kiểu dữ liệu, hàm, bất đồng bộ', 'PUBLIC', '2026-11-07T09:00:00.000Z', [
-    {
-      type: 'SINGLE',
-      content: 'typeof null trả về gì?',
-      choices: [['"null"', false], ['"object"', true], ['"undefined"', false], ['"number"', false]],
-      explanation: 'Đây là một lỗi lịch sử của JavaScript được giữ lại để tương thích.',
-    },
-    {
-      type: 'MULTIPLE',
-      content: 'Những giá trị nào là falsy?',
-      choices: [['0', true], ['""', true], ['[]', false], ['null', true], ['"0"', false]],
-    },
-    {
-      type: 'TRUE_FALSE',
-      content: 'await chỉ dùng được bên trong hàm async (trừ top-level module).',
-      choices: TF(true),
-    },
-    {
-      type: 'SINGLE',
-      content: 'Phương thức nào tạo mảng mới từ kết quả gọi hàm trên mỗi phần tử?',
-      choices: [['forEach', false], ['map', true], ['reduce', false], ['some', false]],
-    },
-  ]),
+  quizSet(
+    1,
+    2,
+    'Lập trình mạng cơ bản',
+    'TCP, WebSocket và HTTP',
+    'PUBLIC',
+    '2026-11-02T10:00:00.000Z',
+    [
+      ...networkBasics,
+      {
+        type: 'SINGLE',
+        content: 'Cổng mặc định của HTTPS là gì?',
+        choices: [
+          ['80', false],
+          ['443', true],
+          ['8080', false],
+          ['22', false],
+        ],
+        explanation: 'HTTPS mặc định dùng cổng 443, HTTP dùng cổng 80.',
+      },
+      {
+        type: 'SINGLE',
+        content: 'Bắt tay ba bước của TCP gồm chuỗi gói nào?',
+        choices: [
+          ['SYN → SYN-ACK → ACK', true],
+          ['SYN → ACK → FIN', false],
+          ['HELLO → ACK → DATA', false],
+          ['ACK → SYN → SYN-ACK', false],
+        ],
+        explanation: 'Client gửi SYN, server trả SYN-ACK, client xác nhận ACK.',
+      },
+    ],
+  ),
+  quizSet(
+    2,
+    3,
+    'Mạng máy tính – Mô hình OSI',
+    'Bảy tầng OSI và các giao thức tiêu biểu',
+    'PUBLIC',
+    '2026-11-04T08:00:00.000Z',
+    [
+      {
+        type: 'SINGLE',
+        content: 'Mô hình OSI có bao nhiêu tầng?',
+        choices: [
+          ['5', false],
+          ['6', false],
+          ['7', true],
+          ['4', false],
+        ],
+        explanation: 'Physical, Data Link, Network, Transport, Session, Presentation, Application.',
+      },
+      {
+        type: 'SINGLE',
+        content: 'Router hoạt động chủ yếu ở tầng nào?',
+        choices: [
+          ['Tầng vật lý', false],
+          ['Tầng liên kết dữ liệu', false],
+          ['Tầng mạng', true],
+          ['Tầng ứng dụng', false],
+        ],
+        explanation: 'Router định tuyến gói IP, thuộc tầng 3 (Network).',
+      },
+      {
+        type: 'MULTIPLE',
+        content: 'Những giao thức nào thuộc tầng ứng dụng?',
+        choices: [
+          ['HTTP', true],
+          ['DNS', true],
+          ['TCP', false],
+          ['SMTP', true],
+          ['ARP', false],
+        ],
+        explanation: 'TCP thuộc tầng giao vận; ARP nằm giữa tầng 2 và 3.',
+      },
+      {
+        type: 'TRUE_FALSE',
+        content: 'Địa chỉ MAC được dùng ở tầng liên kết dữ liệu.',
+        choices: TF(true),
+        timeLimitMs: 15000,
+      },
+      {
+        type: 'SINGLE',
+        content: 'Giao thức nào phân giải tên miền thành địa chỉ IP?',
+        choices: [
+          ['DHCP', false],
+          ['DNS', true],
+          ['FTP', false],
+          ['NAT', false],
+        ],
+      },
+      {
+        type: 'TRUE_FALSE',
+        content: 'UDP có cơ chế truyền lại khi mất gói.',
+        choices: TF(false),
+        timeLimitMs: 15000,
+        explanation: 'UDP không có báo nhận hay truyền lại; ứng dụng phải tự xử lý.',
+      },
+    ],
+  ),
+  quizSet(
+    3,
+    4,
+    'Java Socket',
+    'ServerSocket, luồng I/O và đa luồng trong Java',
+    'PUBLIC',
+    '2026-11-06T13:00:00.000Z',
+    [
+      {
+        type: 'SINGLE',
+        content: 'Phương thức nào của ServerSocket chờ và nhận một kết nối mới?',
+        choices: [
+          ['listen()', false],
+          ['accept()', true],
+          ['connect()', false],
+          ['bind()', false],
+        ],
+        explanation: 'accept() chặn cho đến khi có client kết nối, trả về một Socket.',
+      },
+      {
+        type: 'MULTIPLE',
+        content: 'Cách nào giúp server phục vụ nhiều client cùng lúc?',
+        choices: [
+          ['Mỗi client một Thread', true],
+          ['Dùng ExecutorService (thread pool)', true],
+          ['Dùng NIO Selector', true],
+          ['Gọi accept() nhiều lần trên cùng một luồng mà không tạo luồng mới', false],
+        ],
+      },
+      {
+        type: 'TRUE_FALSE',
+        content: 'Socket.getInputStream() trả về luồng để đọc dữ liệu từ phía bên kia.',
+        choices: TF(true),
+        timeLimitMs: 15000,
+      },
+      {
+        type: 'SINGLE',
+        content: 'Ngoại lệ nào thường gặp khi kết nối tới cổng không có server lắng nghe?',
+        choices: [
+          ['ConnectException', true],
+          ['NullPointerException', false],
+          ['ClassCastException', false],
+          ['ArithmeticException', false],
+        ],
+      },
+      {
+        type: 'SINGLE',
+        content: 'Lớp nào dùng để gửi gói tin UDP trong Java?',
+        choices: [
+          ['DatagramSocket', true],
+          ['ServerSocket', false],
+          ['HttpClient', false],
+          ['URLConnection', false],
+        ],
+        points: 150,
+      },
+    ],
+  ),
+  quizSet(
+    4,
+    4,
+    'Ôn thi cuối kỳ (nháp)',
+    'Bộ đề riêng của Huy, chưa hoàn thiện',
+    'PRIVATE',
+    '2026-11-11T20:00:00.000Z',
+    [
+      {
+        type: 'SINGLE',
+        content: 'Lệnh nào kiểm tra kết nối tới một máy bằng ICMP?',
+        choices: [
+          ['ping', true],
+          ['ls', false],
+          ['ssh', false],
+        ],
+      },
+      {
+        type: 'TRUE_FALSE',
+        content: 'IPv6 dùng địa chỉ 128 bit.',
+        choices: TF(true),
+      },
+    ],
+  ),
+  quizSet(
+    5,
+    7,
+    'JavaScript cơ bản',
+    'Kiểu dữ liệu, hàm, bất đồng bộ',
+    'PUBLIC',
+    '2026-11-07T09:00:00.000Z',
+    [
+      {
+        type: 'SINGLE',
+        content: 'typeof null trả về gì?',
+        choices: [
+          ['"null"', false],
+          ['"object"', true],
+          ['"undefined"', false],
+          ['"number"', false],
+        ],
+        explanation: 'Đây là một lỗi lịch sử của JavaScript được giữ lại để tương thích.',
+      },
+      {
+        type: 'MULTIPLE',
+        content: 'Những giá trị nào là falsy?',
+        choices: [
+          ['0', true],
+          ['""', true],
+          ['[]', false],
+          ['null', true],
+          ['"0"', false],
+        ],
+      },
+      {
+        type: 'TRUE_FALSE',
+        content: 'await chỉ dùng được bên trong hàm async (trừ top-level module).',
+        choices: TF(true),
+      },
+      {
+        type: 'SINGLE',
+        content: 'Phương thức nào tạo mảng mới từ kết quả gọi hàm trên mỗi phần tử?',
+        choices: [
+          ['forEach', false],
+          ['map', true],
+          ['reduce', false],
+          ['some', false],
+        ],
+      },
+    ],
+  ),
   quizSet(
     6,
     4,
@@ -297,8 +488,20 @@ const rooms: Room[] = [
     status: 'CLOSED',
     createdAt: '2026-11-10T12:55:00.000Z',
     members: [
-      { userId: 2, displayName: 'Vĩ', isGuest: false, status: 'LEFT', joinedAt: '2026-11-10T12:55:00.000Z' },
-      { userId: 3, displayName: 'An', isGuest: false, status: 'LEFT', joinedAt: '2026-11-10T12:57:00.000Z' },
+      {
+        userId: 2,
+        displayName: 'Vĩ',
+        isGuest: false,
+        status: 'LEFT',
+        joinedAt: '2026-11-10T12:55:00.000Z',
+      },
+      {
+        userId: 3,
+        displayName: 'An',
+        isGuest: false,
+        status: 'LEFT',
+        joinedAt: '2026-11-10T12:57:00.000Z',
+      },
     ],
   },
   {
@@ -318,8 +521,20 @@ const rooms: Room[] = [
     status: 'WAITING',
     createdAt: '2026-11-12T09:00:00.000Z',
     members: [
-      { userId: 4, displayName: 'Huy', isGuest: false, status: 'JOINED', joinedAt: '2026-11-12T09:00:00.000Z' },
-      { userId: 5, displayName: 'Khách 01', isGuest: true, status: 'JOINED', joinedAt: '2026-11-12T09:01:00.000Z' },
+      {
+        userId: 4,
+        displayName: 'Huy',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-12T09:00:00.000Z',
+      },
+      {
+        userId: 5,
+        displayName: 'Khách 01',
+        isGuest: true,
+        status: 'JOINED',
+        joinedAt: '2026-11-12T09:01:00.000Z',
+      },
     ],
   },
   {
@@ -339,9 +554,27 @@ const rooms: Room[] = [
     status: 'WAITING',
     createdAt: '2026-11-17T13:40:00.000Z',
     members: [
-      { userId: 3, displayName: 'An', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T13:40:00.000Z' },
-      { userId: 6, displayName: 'Lan', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T13:41:00.000Z' },
-      { userId: 8, displayName: 'Tú', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T13:42:00.000Z' },
+      {
+        userId: 3,
+        displayName: 'An',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T13:40:00.000Z',
+      },
+      {
+        userId: 6,
+        displayName: 'Lan',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T13:41:00.000Z',
+      },
+      {
+        userId: 8,
+        displayName: 'Tú',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T13:42:00.000Z',
+      },
     ],
   },
   {
@@ -361,8 +594,20 @@ const rooms: Room[] = [
     status: 'WAITING',
     createdAt: '2026-11-17T13:50:00.000Z',
     members: [
-      { userId: 7, displayName: 'Minh', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T13:50:00.000Z' },
-      { userId: 9, displayName: 'Hà', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T13:51:00.000Z' },
+      {
+        userId: 7,
+        displayName: 'Minh',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T13:50:00.000Z',
+      },
+      {
+        userId: 9,
+        displayName: 'Hà',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T13:51:00.000Z',
+      },
     ],
   },
   {
@@ -381,7 +626,15 @@ const rooms: Room[] = [
     streakBonus: false,
     status: 'WAITING',
     createdAt: '2026-11-17T12:00:00.000Z',
-    members: [{ userId: 2, displayName: 'Vĩ', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T12:00:00.000Z' }],
+    members: [
+      {
+        userId: 2,
+        displayName: 'Vĩ',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T12:00:00.000Z',
+      },
+    ],
   },
   {
     id: '7b1e0c52-1a2b-4c3d-8e4f-000000000008',
@@ -400,8 +653,20 @@ const rooms: Room[] = [
     status: 'PLAYING',
     createdAt: '2026-11-17T13:30:00.000Z',
     members: [
-      { userId: 8, displayName: 'Tú', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T13:30:00.000Z' },
-      { userId: 9, displayName: 'Hà', isGuest: false, status: 'JOINED', joinedAt: '2026-11-17T13:31:00.000Z' },
+      {
+        userId: 8,
+        displayName: 'Tú',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T13:30:00.000Z',
+      },
+      {
+        userId: 9,
+        displayName: 'Hà',
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: '2026-11-17T13:31:00.000Z',
+      },
     ],
   },
 ];
@@ -413,11 +678,46 @@ const roomPasswords: Record<string, string> = {
 };
 
 const roomMessages: ChatMessage[] = [
-  { id: 1, roomId: rooms[0].id, userId: 3, displayName: 'An', content: 'Sẵn sàng rồi!', sentAt: '2026-11-10T12:58:00.000Z' },
-  { id: 2, roomId: rooms[0].id, userId: 2, displayName: 'Vĩ', content: 'Bắt đầu nhé', sentAt: '2026-11-10T12:59:30.000Z' },
-  { id: 3, roomId: rooms[1].id, userId: 4, displayName: 'Huy', content: 'Chờ thêm vài bạn rồi mình bắt đầu', sentAt: '2026-11-12T09:01:30.000Z' },
-  { id: 4, roomId: rooms[1].id, userId: 5, displayName: 'Khách 01', content: 'Ok anh', sentAt: '2026-11-12T09:02:00.000Z' },
-  { id: 5, roomId: rooms[2].id, userId: 6, displayName: 'Lan', content: 'Bộ đề OSI này khó không mọi người?', sentAt: '2026-11-17T13:41:30.000Z' },
+  {
+    id: 1,
+    roomId: rooms[0].id,
+    userId: 3,
+    displayName: 'An',
+    content: 'Sẵn sàng rồi!',
+    sentAt: '2026-11-10T12:58:00.000Z',
+  },
+  {
+    id: 2,
+    roomId: rooms[0].id,
+    userId: 2,
+    displayName: 'Vĩ',
+    content: 'Bắt đầu nhé',
+    sentAt: '2026-11-10T12:59:30.000Z',
+  },
+  {
+    id: 3,
+    roomId: rooms[1].id,
+    userId: 4,
+    displayName: 'Huy',
+    content: 'Chờ thêm vài bạn rồi mình bắt đầu',
+    sentAt: '2026-11-12T09:01:30.000Z',
+  },
+  {
+    id: 4,
+    roomId: rooms[1].id,
+    userId: 5,
+    displayName: 'Khách 01',
+    content: 'Ok anh',
+    sentAt: '2026-11-12T09:02:00.000Z',
+  },
+  {
+    id: 5,
+    roomId: rooms[2].id,
+    userId: 6,
+    displayName: 'Lan',
+    content: 'Bộ đề OSI này khó không mọi người?',
+    sentAt: '2026-11-17T13:41:30.000Z',
+  },
 ];
 
 // ---------------------------------------------------------------- games
@@ -490,8 +790,32 @@ function seedGame(): Game {
     cancelReason: null,
     questions,
     players: [
-      { id: 1, userId: 2, displayName: 'Vĩ', status: 'COMPLETED', shuffleSeed: 918273645, totalScore: 149, correctCount: 2, currentStreak: 0, bestStreak: 2, finalRank: 1, completedAt: iso(t0 + 35000) },
-      { id: 2, userId: 3, displayName: 'An', status: 'COMPLETED', shuffleSeed: 564738291, totalScore: 130, correctCount: 2, currentStreak: 1, bestStreak: 1, finalRank: 2, completedAt: iso(t0 + 24000) },
+      {
+        id: 1,
+        userId: 2,
+        displayName: 'Vĩ',
+        status: 'COMPLETED',
+        shuffleSeed: 918273645,
+        totalScore: 149,
+        correctCount: 2,
+        currentStreak: 0,
+        bestStreak: 2,
+        finalRank: 1,
+        completedAt: iso(t0 + 35000),
+      },
+      {
+        id: 2,
+        userId: 3,
+        displayName: 'An',
+        status: 'COMPLETED',
+        shuffleSeed: 564738291,
+        totalScore: 130,
+        correctCount: 2,
+        currentStreak: 1,
+        bestStreak: 1,
+        finalRank: 2,
+        completedAt: iso(t0 + 24000),
+      },
     ],
     rounds: [
       r('a0000000-0000-4000-8000-000000000101', 1, 1, 'CORRECT', 0, 30, 5, 83, [1]),
@@ -599,7 +923,8 @@ function simulatedGame(opts: {
 export function assignRanks(players: GamePlayer[]) {
   const sorted = players.slice().sort((a, b) => b.totalScore - a.totalScore);
   sorted.forEach((p, i) => {
-    p.finalRank = i > 0 && sorted[i - 1].totalScore === p.totalScore ? sorted[i - 1].finalRank : i + 1;
+    p.finalRank =
+      i > 0 && sorted[i - 1].totalScore === p.totalScore ? sorted[i - 1].finalRank : i + 1;
   });
 }
 
@@ -613,7 +938,12 @@ const games: Game[] = [
     mode: 'LIVE',
     startedBy: 4,
     startedAt: '2026-11-13T14:00:00.000Z',
-    players: [[4, 'Huy', 0.8], [2, 'Vĩ', 0.7], [6, 'Lan', 0.6], [7, 'Minh', 0.5]],
+    players: [
+      [4, 'Huy', 0.8],
+      [2, 'Vĩ', 0.7],
+      [6, 'Lan', 0.6],
+      [7, 'Minh', 0.5],
+    ],
     seed: 42,
   }),
   simulatedGame({
@@ -624,7 +954,12 @@ const games: Game[] = [
     mode: 'SELF_PACED',
     startedBy: 3,
     startedAt: '2026-11-15T02:00:00.000Z',
-    players: [[3, 'An', 0.85], [4, 'Huy', 0.65], [8, 'Tú', 0.6], [9, 'Hà', 0.4]],
+    players: [
+      [3, 'An', 0.85],
+      [4, 'Huy', 0.65],
+      [8, 'Tú', 0.6],
+      [9, 'Hà', 0.4],
+    ],
     seed: 7,
   }),
   simulatedGame({
@@ -635,7 +970,13 @@ const games: Game[] = [
     mode: 'LIVE',
     startedBy: 4,
     startedAt: '2026-11-16T13:00:00.000Z',
-    players: [[4, 'Huy', 0.75], [5, 'Khách 01', 0.5], [6, 'Lan', 0.7], [3, 'An', 0.8], [7, 'Minh', 0.6]],
+    players: [
+      [4, 'Huy', 0.75],
+      [5, 'Khách 01', 0.5],
+      [6, 'Lan', 0.7],
+      [3, 'An', 0.8],
+      [7, 'Minh', 0.6],
+    ],
     seed: 2026,
   }),
 ];

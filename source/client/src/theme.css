@@ -9,10 +9,10 @@
 :root {
   color-scheme: light dark;
 
-  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
     color-scheme: dark;
   }
-  &:has(> head > meta[name="color-scheme"][content="light"]) {
+  &:has(> head > meta[name='color-scheme'][content='light']) {
     color-scheme: light;
   }
 
@@ -198,8 +198,16 @@
 
 body {
   background:
-    radial-gradient(900px 420px at 8% -10%, color-mix(in oklab, var(--accent) 11%, transparent), transparent 65%),
-    radial-gradient(760px 380px at 95% -5%, color-mix(in oklab, var(--pop-pink) 9%, transparent), transparent 60%),
+    radial-gradient(
+      900px 420px at 8% -10%,
+      color-mix(in oklab, var(--accent) 11%, transparent),
+      transparent 65%
+    ),
+    radial-gradient(
+      760px 380px at 95% -5%,
+      color-mix(in oklab, var(--pop-pink) 9%, transparent),
+      transparent 60%
+    ),
     var(--paper);
   background-attachment: fixed;
   color: var(--ink);
@@ -231,18 +239,22 @@ body {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-dark {
+  :root:not(:has(> head > meta[name='color-scheme'][content='light']))
+    .theme-toggle
+    .theme-opt-dark {
     display: none;
   }
-  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .theme-toggle .theme-opt-light {
+  :root:not(:has(> head > meta[name='color-scheme'][content='light']))
+    .theme-toggle
+    .theme-opt-light {
     display: inline-flex;
   }
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-dark {
+:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .theme-opt-dark {
   display: none;
 }
-:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle .theme-opt-light {
+:root:has(> head > meta[name='color-scheme'][content='dark']) .theme-toggle .theme-opt-light {
   display: inline-flex;
 }
 
@@ -293,20 +305,22 @@ body {
   font-size: 0.9rem;
   color: var(--ink-2);
   text-decoration: none;
-  transition: background-color 0.16s, color 0.16s;
+  transition:
+    background-color 0.16s,
+    color 0.16s;
 }
 .nav a:hover {
   background: var(--paper-deep);
   color: var(--ink);
 }
 /* WCAG 1.4.1: indicate active page with pill background + bold + bottom dot, not color alone */
-.nav a[aria-current="page"],
+.nav a[aria-current='page'],
 .nav a.active {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 700;
 }
-.nav a[aria-current="page"]::after,
+.nav a[aria-current='page']::after,
 .nav a.active::after {
   content: '';
   position: absolute;
@@ -334,7 +348,10 @@ body {
 
 .set-card,
 .room-card {
-  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
 }
 .set-card:hover,
 .room-card:hover {
@@ -350,7 +367,11 @@ body {
   border: 1px solid var(--rule);
   background: var(--sheet);
   color: var(--ink);
-  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.12s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 .btn:hover:not(:disabled) {
   background: var(--paper-deep);
@@ -361,15 +382,27 @@ body {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--accent), color-mix(in oklab, var(--accent) 78%, var(--pop-pink)));
+  background: linear-gradient(
+    135deg,
+    var(--accent),
+    color-mix(in oklab, var(--accent) 78%, var(--pop-pink))
+  );
   border-color: transparent;
   color: var(--accent-ink);
-  box-shadow: 0 3px 0 var(--accent-edge), 0 8px 20px color-mix(in oklab, var(--accent) 26%, transparent);
+  box-shadow:
+    0 3px 0 var(--accent-edge),
+    0 8px 20px color-mix(in oklab, var(--accent) 26%, transparent);
 }
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--accent-hover), color-mix(in oklab, var(--accent-hover) 78%, var(--pop-pink)));
+  background: linear-gradient(
+    135deg,
+    var(--accent-hover),
+    color-mix(in oklab, var(--accent-hover) 78%, var(--pop-pink))
+  );
   transform: translateY(-1px);
-  box-shadow: 0 4px 0 var(--accent-edge), 0 12px 24px color-mix(in oklab, var(--accent) 34%, transparent);
+  box-shadow:
+    0 4px 0 var(--accent-edge),
+    0 12px 24px color-mix(in oklab, var(--accent) 34%, transparent);
 }
 .btn-primary:active:not(:disabled) {
   transform: translateY(2px);
@@ -400,7 +433,10 @@ body {
   border-radius: 10px;
   color: var(--ink-2);
   border: 1px solid transparent;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 .icon-btn:hover {
   background: var(--paper-deep);
@@ -413,7 +449,9 @@ body {
 }
 
 /* ---------- Form inputs (khớp cả <input> không ghi type và autofill trình duyệt) ---------- */
-input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']):not([type='submit']):not([type='button']),
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not(
+    [type='color']
+  ):not([type='submit']):not([type='button']),
 .field input,
 .field select,
 .field textarea,
@@ -423,7 +461,9 @@ textarea {
   color: var(--ink);
   border: 1.5px solid var(--rule);
   border-radius: var(--radius);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 input::placeholder,
 textarea::placeholder {
@@ -562,7 +602,11 @@ dialog.quiz-dialog::backdrop {
 
 @media (prefers-reduced-motion: no-preference) {
   dialog.quiz-dialog {
-    transition: opacity 0.18s ease, transform 0.18s ease, overlay 0.18s ease, display 0.18s ease;
+    transition:
+      opacity 0.18s ease,
+      transform 0.18s ease,
+      overlay 0.18s ease,
+      display 0.18s ease;
     transition-behavior: allow-discrete;
   }
   dialog.quiz-dialog[open] {
@@ -642,7 +686,11 @@ dialog.quiz-dialog::backdrop {
   border-radius: 14px;
   background: var(--sheet);
   box-shadow: 0 3px 0 var(--rule);
-  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition:
+    transform 0.12s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
 }
 .choice:hover:not(:disabled) {
   transform: translateY(-2px);
@@ -790,7 +838,7 @@ dialog.quiz-dialog::backdrop {
     border: 1px solid CanvasText;
     box-shadow: none;
   }
-  .nav a[aria-current="page"],
+  .nav a[aria-current='page'],
   .nav a.active {
     outline: 2px solid Highlight;
   }

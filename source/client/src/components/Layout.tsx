@@ -22,7 +22,12 @@ const STATUS_TEXT: Record<ConnStatus, string> = {
 
 export function ConnectionStatus() {
   const status = useLive((s) => s.status);
-  const tone = status === 'OPEN' ? 'ok' : status === 'REPLACED' || status === 'CLOSED' || status === 'IDLE' ? 'bad' : 'warn';
+  const tone =
+    status === 'OPEN'
+      ? 'ok'
+      : status === 'REPLACED' || status === 'CLOSED' || status === 'IDLE'
+        ? 'bad'
+        : 'warn';
   return (
     <span className={`conn conn-${tone}`} title="Trạng thái kết nối WebSocket" role="status">
       <span className="conn-dot" aria-hidden="true" />
@@ -42,7 +47,8 @@ function ConnectionBanner() {
       <div className="conn-banner" role="status">
         <Icon name="wifiOff" />
         <span>
-          Mất kết nối tới server. {retryAt ? `Thử lại sau ${left} giây (lần ${attempt}).` : 'Đang thử lại…'}
+          Mất kết nối tới server.{' '}
+          {retryAt ? `Thử lại sau ${left} giây (lần ${attempt}).` : 'Đang thử lại…'}
         </span>
         <button className="btn btn-sm btn-quiet" onClick={() => quizSocket.reconnectNow()}>
           Thử ngay
@@ -54,8 +60,9 @@ function ConnectionBanner() {
     return (
       <Modal title="Phiên đã bị thay thế" onClose={() => quizSocket.reconnectNow()}>
         <p>
-          Tài khoản của bạn vừa kết nối từ tab hoặc thiết bị khác (<code translate="no">SESSION_REPLACED</code>). Mỗi tài khoản chỉ giữ
-          một kết nối điều khiển trong phòng.
+          Tài khoản của bạn vừa kết nối từ tab hoặc thiết bị khác (
+          <code translate="no">SESSION_REPLACED</code>). Mỗi tài khoản chỉ giữ một kết nối điều
+          khiển trong phòng.
         </p>
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={() => quizSocket.reconnectNow()}>
@@ -65,12 +72,15 @@ function ConnectionBanner() {
       </Modal>
     );
   }
-  if (status === 'CLOSED') return (
-    <div className="conn-banner" role="alert">
-      <span>Phiên đã hết hạn. Đăng nhập lại để tiếp tục.</span>
-      <button className="btn btn-sm" onClick={clearSession}>Đăng nhập lại</button>
-    </div>
-  );
+  if (status === 'CLOSED')
+    return (
+      <div className="conn-banner" role="alert">
+        <span>Phiên đã hết hạn. Đăng nhập lại để tiếp tục.</span>
+        <button className="btn btn-sm" onClick={clearSession}>
+          Đăng nhập lại
+        </button>
+      </div>
+    );
   return null;
 }
 
@@ -104,30 +114,40 @@ function DevPanel({ onClose }: { onClose: () => void }) {
   const log = useLive((s) => s.log);
   const [hidePing, setHidePing] = useState(true);
   const [open, setOpen] = useState<number | null>(null);
-  const rows = log.filter((l) => !hidePing || (l.type !== 'PING' && l.type !== 'PONG')).slice().reverse();
+  const rows = log
+    .filter((l) => !hidePing || (l.type !== 'PING' && l.type !== 'PONG'))
+    .slice()
+    .reverse();
   return (
     <aside className="devpanel" aria-label="Nhật ký socket">
       <div className="devpanel-head">
         <span className="devpanel-title">Socket log</span>
         <label className="devpanel-check">
-          <input type="checkbox" checked={hidePing} onChange={(e) => setHidePing(e.target.checked)} /> Ẩn PING/PONG
+          <input
+            type="checkbox"
+            checked={hidePing}
+            onChange={(e) => setHidePing(e.target.checked)}
+          />{' '}
+          Ẩn PING/PONG
         </label>
         <button className="icon-btn" onClick={onClose} aria-label="Đóng nhật ký socket">
           <Icon name="close" />
         </button>
       </div>
       <div className="devpanel-actions">
-        {mockEnabled && <>
-        <button className="devbtn" onClick={() => mockServer.simulateOutage(5000)}>
-          Rớt mạng 5 giây
-        </button>
-        <button className="devbtn" onClick={() => mockServer.simulateOutage(40000)}>
-          Rớt mạng 40 giây
-        </button>
-        <button className="devbtn" onClick={() => mockServer.simulateSessionReplaced()}>
-          Tab khác đăng nhập
-        </button>
-        </>}
+        {mockEnabled && (
+          <>
+            <button className="devbtn" onClick={() => mockServer.simulateOutage(5000)}>
+              Rớt mạng 5 giây
+            </button>
+            <button className="devbtn" onClick={() => mockServer.simulateOutage(40000)}>
+              Rớt mạng 40 giây
+            </button>
+            <button className="devbtn" onClick={() => mockServer.simulateSessionReplaced()}>
+              Tab khác đăng nhập
+            </button>
+          </>
+        )}
         <button className="devbtn devbtn-quiet" onClick={() => useLive.setState({ log: [] })}>
           Xóa log
         </button>
@@ -136,7 +156,11 @@ function DevPanel({ onClose }: { onClose: () => void }) {
         {rows.length === 0 && <li className="devlog-empty">Chưa có thông điệp nào.</li>}
         {rows.map((l) => (
           <li key={l.id}>
-            <button className={`devlog-row ${l.dir}`} onClick={() => setOpen(open === l.id ? null : l.id)} aria-expanded={open === l.id}>
+            <button
+              className={`devlog-row ${l.dir}`}
+              onClick={() => setOpen(open === l.id ? null : l.id)}
+              aria-expanded={open === l.id}
+            >
               <span className="devlog-dir" aria-label={l.dir === 'out' ? 'gửi' : 'nhận'}>
                 {l.dir === 'out' ? '→' : '←'}
               </span>
@@ -181,7 +205,12 @@ function UserMenu() {
 
   return (
     <div className="usermenu" ref={ref}>
-      <button className="usermenu-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
+      <button
+        className="usermenu-btn"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
         <Avatar name={user.displayName} id={user.id} size={28} />
         <span className="usermenu-name">{user.displayName}</span>
         {user.isGuest && <span className="usermenu-tag">khách</span>}
@@ -190,7 +219,13 @@ function UserMenu() {
         <div className="usermenu-pop" role="menu">
           <div className="usermenu-meta">
             <div className="strong">{user.displayName}</div>
-            <div className="muted small">{user.isGuest ? 'Tài khoản khách' : user.username ? `@${user.username}` : 'Tài khoản thành viên'}</div>
+            <div className="muted small">
+              {user.isGuest
+                ? 'Tài khoản khách'
+                : user.username
+                  ? `@${user.username}`
+                  : 'Tài khoản thành viên'}
+            </div>
           </div>
           {mockEnabled && !user.isGuest && (
             <Link to="/profile" role="menuitem" onClick={() => setOpen(false)}>
@@ -241,7 +276,12 @@ function ThemeToggle() {
   };
 
   return (
-    <button type="button" className="icon-btn theme-toggle" onClick={toggle} title="Đổi giao diện Sáng / Tối">
+    <button
+      type="button"
+      className="icon-btn theme-toggle"
+      onClick={toggle}
+      title="Đổi giao diện Sáng / Tối"
+    >
       <span className="theme-opt-dark">
         <Icon name="moon" size={18} />
         <span className="sr-only">Chuyển sang giao diện tối</span>
@@ -269,7 +309,9 @@ export function Layout() {
       <header className="masthead">
         <div className="masthead-inner">
           <Link to="/lobby" className="wordmark" translate="no" aria-label="Quiz Online – về sảnh">
-            <span className="wordmark-mark" aria-hidden="true">Q</span>
+            <span className="wordmark-mark" aria-hidden="true">
+              Q
+            </span>
             Quiz<span>online</span>
           </Link>
           <nav className="nav" aria-label="Điều hướng chính">
@@ -280,7 +322,10 @@ export function Layout() {
           </nav>
           <div className="masthead-right">
             {room && (
-              <Link to={inGame ? '/play' : `/rooms/${room.roomCode}`} className={`room-chip ${inGame ? 'live' : ''}`}>
+              <Link
+                to={inGame ? '/play' : `/rooms/${room.roomCode}`}
+                className={`room-chip ${inGame ? 'live' : ''}`}
+              >
                 <span className="room-chip-label">{inGame ? 'Đang chơi' : 'Phòng'}</span>
                 <span className="mono" translate="no">
                   {room.roomCode}

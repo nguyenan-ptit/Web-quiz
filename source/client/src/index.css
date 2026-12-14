@@ -306,7 +306,9 @@ textarea:focus-visible {
   font-weight: 500;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  transition: color 0.15s, border-color 0.15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
 .nav a:hover {
   color: var(--ink);
@@ -610,7 +612,11 @@ textarea:focus-visible {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s, transform 0.08s;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s,
+    transform 0.08s;
 }
 .btn:hover:not(:disabled) {
   background: var(--paper-deep);
@@ -680,7 +686,9 @@ textarea:focus-visible {
   background: none;
   color: var(--ink-2);
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 .icon-btn:hover:not(:disabled) {
   background: var(--paper-deep);
@@ -810,7 +818,9 @@ input[aria-invalid='true'] {
   font-weight: 500;
   color: var(--ink-2);
   cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .segmented button:last-child {
   border-right: 0;
@@ -887,7 +897,9 @@ input[aria-invalid='true'] {
   height: 14px;
   border-radius: 50%;
   background: var(--ink);
-  transition: transform 0.15s, background-color 0.15s;
+  transition:
+    transform 0.15s,
+    background-color 0.15s;
 }
 .toggle input:checked + .toggle-track {
   background: var(--ink);
@@ -1045,7 +1057,9 @@ input[aria-invalid='true'] {
   color: var(--muted);
   white-space: nowrap;
   cursor: pointer;
-  transition: color 0.15s, border-color 0.15s;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
 }
 .tab:hover {
   color: var(--ink);
@@ -1406,7 +1420,9 @@ input[aria-invalid='true'] {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 }
 .demo-item:hover {
   border-color: var(--ink);
@@ -1923,7 +1939,11 @@ input[aria-invalid='true'] {
   cursor: pointer;
   overflow: hidden;
   isolation: isolate;
-  transition: border-color 0.12s, background-color 0.12s, opacity 0.2s, transform 0.08s;
+  transition:
+    border-color 0.12s,
+    background-color 0.12s,
+    opacity 0.2s,
+    transform 0.08s;
 }
 .answer:hover:not(:disabled) {
   border-color: var(--ink);
@@ -1945,7 +1965,9 @@ input[aria-invalid='true'] {
   font-family: var(--font-mono);
   font-size: 0.82rem;
   font-weight: 600;
-  transition: background-color 0.12s, color 0.12s;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
 }
 .answer:hover:not(:disabled) .answer-key {
   background: var(--ink);
@@ -2505,9 +2527,18 @@ a.set-title:hover {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--sheet);
 }
-.podium-1 .podium-block { height: 112px; background: color-mix(in srgb, #d9a827 40%, var(--sheet)); }
-.podium-2 .podium-block { height: 80px; background: color-mix(in srgb, #99a5b4 40%, var(--sheet)); }
-.podium-3 .podium-block { height: 56px; background: color-mix(in srgb, #b97843 40%, var(--sheet)); }
+.podium-1 .podium-block {
+  height: 112px;
+  background: color-mix(in srgb, #d9a827 40%, var(--sheet));
+}
+.podium-2 .podium-block {
+  height: 80px;
+  background: color-mix(in srgb, #99a5b4 40%, var(--sheet));
+}
+.podium-3 .podium-block {
+  height: 56px;
+  background: color-mix(in srgb, #b97843 40%, var(--sheet));
+}
 .podium-place {
   font-family: var(--font-mono);
   font-size: 0.74rem;
@@ -2516,7 +2547,9 @@ a.set-title:hover {
   text-transform: uppercase;
   color: var(--ink-2);
 }
-.podium-step.is-me .podium-name { color: var(--accent, inherit); }
+.podium-step.is-me .podium-name {
+  color: var(--accent, inherit);
+}
 .final-mine {
   display: flex;
   flex-wrap: wrap;
@@ -2529,7 +2562,9 @@ a.set-title:hover {
   font-size: 2.6rem;
   line-height: 1;
 }
-.final-rank .muted { font-size: 1.2rem; }
+.final-rank .muted {
+  font-size: 1.2rem;
+}
 .final-stats {
   display: flex;
   gap: 28px;
@@ -2550,13 +2585,24 @@ a.set-title:hover {
   gap: 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .podium-block { animation: podium-rise 0.5s ease-out both; transform-origin: bottom; }
-  .podium-2 .podium-block { animation-delay: 0.1s; }
-  .podium-3 .podium-block { animation-delay: 0.2s; }
+  .podium-block {
+    animation: podium-rise 0.5s ease-out both;
+    transform-origin: bottom;
+  }
+  .podium-2 .podium-block {
+    animation-delay: 0.1s;
+  }
+  .podium-3 .podium-block {
+    animation-delay: 0.2s;
+  }
 }
 @keyframes podium-rise {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
 }
 .invite-qr {
   display: flex;
@@ -2810,7 +2856,9 @@ a.set-title:hover {
   color: #e8e3d6;
   font: inherit;
   cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 .devbtn:hover {
   background: #2c2a25;
@@ -2872,7 +2920,6 @@ a.set-title:hover {
   word-break: break-all;
   border-bottom: 1px solid #2a2823;
 }
-
 
 /* =========================================================================
    Lớp điều chỉnh cho giao diện trắng hiện đại
@@ -3523,7 +3570,9 @@ textarea:focus-visible {
   border: 1px solid var(--rule);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
 .set-row:hover {
   border-color: #d1d5db;
@@ -3733,13 +3782,41 @@ textarea:focus-visible {
 }
 
 /* Waiting rooms reuse the shared panels, typography and controls. */
-.waiting-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 24px; align-items: start; }
-.waiting-main { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-.waiting-main .chat { height: 380px; }
-.invite-code { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; letter-spacing: .12em; text-align: center; padding: 20px 0; user-select: all; }
-.waiting-error { padding: 0 24px 16px; }
+.waiting-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  gap: 24px;
+  align-items: start;
+}
+.waiting-main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.waiting-main .chat {
+  height: 380px;
+}
+.invite-code {
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-align: center;
+  padding: 20px 0;
+  user-select: all;
+}
+.waiting-error {
+  padding: 0 24px 16px;
+}
 @media (max-width: 760px) {
-  .waiting-grid { grid-template-columns: minmax(0, 1fr); }
-  .waiting-grid .member { flex-wrap: wrap; }
-  .waiting-grid .member-actions { margin-left: 44px; flex-wrap: wrap; }
+  .waiting-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .waiting-grid .member {
+    flex-wrap: wrap;
+  }
+  .waiting-grid .member-actions {
+    margin-left: 44px;
+    flex-wrap: wrap;
+  }
 }

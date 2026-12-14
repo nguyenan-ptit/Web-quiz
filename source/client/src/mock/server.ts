@@ -21,7 +21,15 @@ import type {
   RoomConfig,
   User,
 } from '../types';
-import { calcScore, normalizeName, randomRoomCode, sameSet, seededShuffle, streakBonus, uuid } from '../lib/game';
+import {
+  calcScore,
+  normalizeName,
+  randomRoomCode,
+  sameSet,
+  seededShuffle,
+  streakBonus,
+  uuid,
+} from '../lib/game';
 import { assignRanks, db, snapshotQuestions } from './data';
 import { resolveToken } from './api';
 
@@ -37,7 +45,13 @@ const CHAT_LIMIT = 5; // BR19: tối đa 5 tin / 10 giây
 const CHAT_WINDOW_MS = 10000;
 const BOT_IDS = [2, 3, 4, 6, 7, 8, 9];
 
-const GREETINGS = ['Chào mọi người 👋', 'Hello!', 'Có ai ôn bài này chưa?', 'Hôm nay chơi mấy câu vậy?', 'Sẵn sàng rồi!'];
+const GREETINGS = [
+  'Chào mọi người 👋',
+  'Hello!',
+  'Có ai ôn bài này chưa?',
+  'Hôm nay chơi mấy câu vậy?',
+  'Sẵn sàng rồi!',
+];
 const REPLIES = ['👍', 'Ok luôn', 'Chuẩn', 'Haha', 'Đồng ý', 'Mình cũng nghĩ vậy'];
 
 interface Conn {
@@ -71,7 +85,7 @@ interface Runner {
 }
 
 const nowIso = () => new Date().toISOString();
-const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 const userById = (id: number): User | undefined => db.users.find((u) => u.id === id);
 
 class MockServer {
@@ -105,7 +119,10 @@ class MockServer {
     };
     conn.authTimer = setTimeout(() => {
       if (conn.open && conn.userId == null) {
-        this.emit(conn, { type: 'ERROR', payload: { code: 'UNAUTHENTICATED', message: 'Không nhận được AUTH trong 5 giây' } });
+        this.emit(conn, {
+          type: 'ERROR',
+          payload: { code: 'UNAUTHENTICATED', message: 'Không nhận được AUTH trong 5 giây' },
+        });
         this.dropConn(conn, 4401, 'AUTH_TIMEOUT');
       }
     }, AUTH_TIMEOUT_MS);
@@ -113,7 +130,8 @@ class MockServer {
     if (!this.idleTimer) {
       this.idleTimer = setInterval(() => {
         const c = this.conn;
-        if (c?.open && Date.now() - c.lastSeen > IDLE_TIMEOUT_MS) this.dropConn(c, 4408, 'HEARTBEAT_TIMEOUT');
+        if (c?.open && Date.now() - c.lastSeen > IDLE_TIMEOUT_MS)
+          this.dropConn(c, 4408, 'HEARTBEAT_TIMEOUT');
       }, 5000);
     }
     return conn;
@@ -157,7 +175,10 @@ class MockServer {
     try {
       msg = JSON.parse(raw);
     } catch {
-      this.emit(conn, { type: 'ERROR', payload: { code: 'BAD_REQUEST', message: 'JSON không hợp lệ' } });
+      this.emit(conn, {
+        type: 'ERROR',
+        payload: { code: 'BAD_REQUEST', message: 'JSON không hợp lệ' },
+      });
       return;
     }
     conn.lastSeen = Date.now();
@@ -172,13 +193,20 @@ class MockServer {
       if (conn.recent.size > 100) conn.recent.delete(conn.recent.keys().next().value!);
     }
     if (conn.userId == null && msg.type !== 'AUTH') {
-      this.reply(conn, msg.requestId, { type: 'ERROR', payload: { code: 'UNAUTHENTICATED', message: 'Cần gửi AUTH trước' } });
+      this.reply(conn, msg.requestId, {
+        type: 'ERROR',
+        payload: { code: 'UNAUTHENTICATED', message: 'Cần gửi AUTH trước' },
+      });
       return;
     }
     try {
       this.route(conn, msg);
     } catch (e) {
-      if (e instanceof WsError) this.reply(conn, msg.requestId, { type: 'ERROR', payload: { code: e.code, message: e.message } });
+      if (e instanceof WsError)
+        this.reply(conn, msg.requestId, {
+          type: 'ERROR',
+          payload: { code: e.code, message: e.message },
+        });
       else throw e;
     }
   }
@@ -214,7 +242,10 @@ class MockServer {
       case 'AUTH': {
         const user = resolveToken(msg.payload.token);
         if (!user) {
-          this.reply(conn, rid, { type: 'ERROR', payload: { code: 'UNAUTHENTICATED', message: 'Token không hợp lệ' } });
+          this.reply(conn, rid, {
+            type: 'ERROR',
+            payload: { code: 'UNAUTHENTICATED', message: 'Token không hợp lệ' },
+          });
           this.dropConn(conn, 4401, 'UNAUTHENTICATED');
           return;
         }
@@ -249,18 +280,22 @@ class MockServer {
         const user = conn.userId!;
         const room = this.roomOf(user);
         const runner = this.runners.get(msg.payload.gameId);
-        if (!room || !runner || runner.room.id !== room.id) throw new WsError('BAD_REQUEST', 'Bạn không còn ở trong trận này.');
+        if (!room || !runner || runner.room.id !== room.id)
+          throw new WsError('BAD_REQUEST', 'Bạn không còn ở trong trận này.');
         const end = msg.type === 'END_GAME';
         const target = msg.payload.targetUserId;
         if (room.hostUserId === user) {
           if (end) {
-            if (target !== undefined) throw new WsError('BAD_REQUEST', 'Lệnh kết thúc trận không nhận người tiếp quản.');
-            for (const round of runner.game.rounds) if (round.status === 'ACTIVE') round.status = 'CANCELLED';
+            if (target !== undefined)
+              throw new WsError('BAD_REQUEST', 'Lệnh kết thúc trận không nhận người tiếp quản.');
+            for (const round of runner.game.rounds)
+              if (round.status === 'ACTIVE') round.status = 'CANCELLED';
             this.finishLive(runner);
             return;
           }
           throw new WsError('FORBIDDEN', 'Chủ phòng chỉ có thể kết thúc trận.');
-        } else if (end || target !== undefined) throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được thực hiện thao tác này.');
+        } else if (end || target !== undefined)
+          throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được thực hiện thao tác này.');
         this.leaveRoom(user);
         this.reply(conn, rid, { type: 'ROOM_LEFT', payload: { roomId: room.id } });
         return;
@@ -289,7 +324,8 @@ class MockServer {
       case 'SUBMIT_ANSWER': {
         const r = this.runnerOf(conn.userId!);
         const p = r?.game.players.find((x) => x.userId === conn.userId);
-        if (!r || !p || p.status !== 'PLAYING') throw new WsError('ROUND_NOT_ACTIVE', 'Bạn không ở trong trận đang chạy');
+        if (!r || !p || p.status !== 'PLAYING')
+          throw new WsError('ROUND_NOT_ACTIVE', 'Bạn không ở trong trận đang chạy');
         this.submit(r, p, msg.payload.roundId, msg.payload.choiceIds, rid);
         return;
       }
@@ -300,14 +336,19 @@ class MockServer {
 
   // ============================================================ phòng
   private roomOf(userId: number): Room | undefined {
-    return db.rooms.find((r) => r.status !== 'CLOSED' && r.members.some((m) => m.userId === userId && m.status === 'JOINED'));
+    return db.rooms.find(
+      (r) =>
+        r.status !== 'CLOSED' &&
+        r.members.some((m) => m.userId === userId && m.status === 'JOINED'),
+    );
   }
 
   private runnerOf(userId: number): Runner | undefined {
     for (const r of this.runners.values()) {
       const p = r.game.players.find((x) => x.userId === userId);
       if (r.room.hostUserId === userId) return r;
-      if (p && (p.status === 'PLAYING' || p.status === 'DISCONNECTED' || p.status === 'COMPLETED')) return r;
+      if (p && (p.status === 'PLAYING' || p.status === 'DISCONNECTED' || p.status === 'COMPLETED'))
+        return r;
     }
     return undefined;
   }
@@ -326,7 +367,10 @@ class MockServer {
   }
 
   private roomUpdated(room: Room) {
-    this.toRoom(room, { type: 'ROOM_UPDATED', payload: { room: structuredClone(room), ...this.quizInfo(room) } });
+    this.toRoom(room, {
+      type: 'ROOM_UPDATED',
+      payload: { room: structuredClone(room), ...this.quizInfo(room) },
+    });
     this.notifyLobby();
   }
 
@@ -334,7 +378,11 @@ class MockServer {
     return room.members.filter((m) => m.status === 'JOINED').length;
   }
 
-  private createRoom(conn: Conn, rid: string | undefined, p: { title: string; visibility: Room['visibility']; password: string | null }) {
+  private createRoom(
+    conn: Conn,
+    rid: string | undefined,
+    p: { title: string; visibility: Room['visibility']; password: string | null },
+  ) {
     const user = userById(conn.userId!)!;
     if (user.isGuest) throw new WsError('FORBIDDEN', 'Khách không được tạo phòng');
     const title = p.title.trim();
@@ -358,7 +406,15 @@ class MockServer {
       streakBonus: false,
       status: 'WAITING',
       createdAt: nowIso(),
-      members: [{ userId: user.id, displayName: user.displayName, isGuest: false, status: 'JOINED', joinedAt: nowIso() }],
+      members: [
+        {
+          userId: user.id,
+          displayName: user.displayName,
+          isGuest: false,
+          status: 'JOINED',
+          joinedAt: nowIso(),
+        },
+      ],
     };
     if (p.password) db.roomPasswords[code] = p.password;
     db.rooms.push(room);
@@ -373,17 +429,23 @@ class MockServer {
     const room = db.rooms.find((r) => r.roomCode === code && r.status !== 'CLOSED');
     if (!room) throw new WsError('ROOM_NOT_FOUND', `Không tìm thấy phòng ${code}`);
     const existing = room.members.find((m) => m.userId === user.id);
-    if (existing?.status === 'KICKED') throw new WsError('KICKED', 'Bạn đã bị mời ra khỏi phòng này (BR12)');
+    if (existing?.status === 'KICKED')
+      throw new WsError('KICKED', 'Bạn đã bị mời ra khỏi phòng này (BR12)');
     if (existing?.status === 'JOINED') {
       // vào lại phòng đang ở (sau khi tải lại trang / kết nối lại)
       this.reply(conn, rid, { type: 'ROOM_STATE', payload: this.roomState(room) });
       if (room.status === 'WAITING') this.startRoomSim(room, user.id);
       return;
     }
-    if (room.status !== 'WAITING') throw new WsError('ROOM_NOT_WAITING', 'Phòng đang trong trận, hãy chờ trận kết thúc');
-    if (this.joinedCount(room) >= room.maxPlayers) throw new WsError('ROOM_FULL', 'Phòng đã đủ người');
+    if (room.status !== 'WAITING')
+      throw new WsError('ROOM_NOT_WAITING', 'Phòng đang trong trận, hãy chờ trận kết thúc');
+    if (this.joinedCount(room) >= room.maxPlayers)
+      throw new WsError('ROOM_FULL', 'Phòng đã đủ người');
     if (room.hasPassword && db.roomPasswords[room.roomCode] !== (password ?? ''))
-      throw new WsError('WRONG_PASSWORD', password ? 'Sai mật khẩu phòng' : 'Phòng này cần mật khẩu');
+      throw new WsError(
+        'WRONG_PASSWORD',
+        password ? 'Sai mật khẩu phòng' : 'Phòng này cần mật khẩu',
+      );
     const norm = normalizeName(user.displayName);
     if (room.members.some((m) => m.status === 'JOINED' && normalizeName(m.displayName) === norm))
       throw new WsError('NAME_TAKEN', `Tên “${user.displayName}” đã có người dùng trong phòng`);
@@ -394,7 +456,13 @@ class MockServer {
       existing.joinedAt = nowIso();
       existing.displayName = user.displayName;
     } else {
-      room.members.push({ userId: user.id, displayName: user.displayName, isGuest: user.isGuest, status: 'JOINED', joinedAt: nowIso() });
+      room.members.push({
+        userId: user.id,
+        displayName: user.displayName,
+        isGuest: user.isGuest,
+        status: 'JOINED',
+        joinedAt: nowIso(),
+      });
     }
     this.reply(conn, rid, { type: 'ROOM_STATE', payload: this.roomState(room) });
     this.roomUpdated(room);
@@ -416,7 +484,9 @@ class MockServer {
     const m = room.members.find((x) => x.userId === userId && x.status === 'JOINED');
     if (!m) return;
     m.status = 'LEFT';
-    const remaining = room.members.filter((x) => x.status === 'JOINED').sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
+    const remaining = room.members
+      .filter((x) => x.status === 'JOINED')
+      .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
     if (remaining.length === 0) {
       room.status = 'CLOSED';
     } else if (room.hostUserId === userId) {
@@ -428,8 +498,10 @@ class MockServer {
   private requireHost(conn: Conn): Room {
     const room = this.roomOf(conn.userId!);
     if (!room) throw new WsError('ROOM_NOT_FOUND', 'Bạn không ở trong phòng nào');
-    if (room.hostUserId !== conn.userId) throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được làm thao tác này');
-    if (room.status !== 'WAITING') throw new WsError('ROOM_NOT_WAITING', 'Chỉ thao tác được khi phòng đang chờ');
+    if (room.hostUserId !== conn.userId)
+      throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được làm thao tác này');
+    if (room.status !== 'WAITING')
+      throw new WsError('ROOM_NOT_WAITING', 'Chỉ thao tác được khi phòng đang chờ');
     return room;
   }
 
@@ -438,12 +510,25 @@ class MockServer {
     if (cfg.quizSetId !== undefined && cfg.quizSetId !== null) {
       const set = db.quizSets.find((s) => s.id === cfg.quizSetId && !s.deletedAt);
       if (!set || (set.visibility === 'PRIVATE' && set.ownerId !== conn.userId))
-        throw new WsError('INVALID_QUIZ_SET', 'Bộ đề không tồn tại hoặc là bộ đề riêng tư của người khác');
-      if (set.questions.length === 0) throw new WsError('INVALID_QUIZ_SET', 'Bộ đề chưa có câu hỏi nào');
+        throw new WsError(
+          'INVALID_QUIZ_SET',
+          'Bộ đề không tồn tại hoặc là bộ đề riêng tư của người khác',
+        );
+      if (set.questions.length === 0)
+        throw new WsError('INVALID_QUIZ_SET', 'Bộ đề chưa có câu hỏi nào');
     }
-    if (cfg.maxPlayers !== undefined && (cfg.maxPlayers < 2 || cfg.maxPlayers > 100 || cfg.maxPlayers < this.joinedCount(room)))
-      throw new WsError('BAD_REQUEST', 'Số người tối đa từ 2 đến 100 và không nhỏ hơn số người đang trong phòng');
-    if (cfg.questionTimeMs !== undefined && (cfg.questionTimeMs < 5000 || cfg.questionTimeMs > 300000))
+    if (
+      cfg.maxPlayers !== undefined &&
+      (cfg.maxPlayers < 2 || cfg.maxPlayers > 100 || cfg.maxPlayers < this.joinedCount(room))
+    )
+      throw new WsError(
+        'BAD_REQUEST',
+        'Số người tối đa từ 2 đến 100 và không nhỏ hơn số người đang trong phòng',
+      );
+    if (
+      cfg.questionTimeMs !== undefined &&
+      (cfg.questionTimeMs < 5000 || cfg.questionTimeMs > 300000)
+    )
       throw new WsError('BAD_REQUEST', 'Thời gian mỗi câu từ 5 đến 300 giây');
     Object.assign(room, cfg);
     this.roomUpdated(room);
@@ -455,7 +540,10 @@ class MockServer {
     const m = room.members.find((x) => x.userId === targetId && x.status === 'JOINED');
     if (!m) throw new WsError('BAD_REQUEST', 'Người này không ở trong phòng');
     m.status = 'KICKED';
-    this.toUser(targetId, { type: 'MEMBER_KICKED', payload: { roomCode: room.roomCode, reason: 'Chủ phòng đã mời bạn ra' } });
+    this.toUser(targetId, {
+      type: 'MEMBER_KICKED',
+      payload: { roomCode: room.roomCode, reason: 'Chủ phòng đã mời bạn ra' },
+    });
     this.systemChat(room, `${m.displayName} đã bị mời ra khỏi phòng`);
     this.roomUpdated(room);
   }
@@ -463,32 +551,42 @@ class MockServer {
   private transferHost(fromId: number, toId: number) {
     const room = this.roomOf(fromId);
     if (!room) throw new WsError('ROOM_NOT_FOUND', 'Bạn không ở trong phòng nào');
-    if (room.hostUserId !== fromId) throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được chuyển quyền');
-    if (room.status !== 'WAITING') throw new WsError('ROOM_NOT_WAITING', 'Chỉ chuyển quyền khi phòng đang chờ');
+    if (room.hostUserId !== fromId)
+      throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được chuyển quyền');
+    if (room.status !== 'WAITING')
+      throw new WsError('ROOM_NOT_WAITING', 'Chỉ chuyển quyền khi phòng đang chờ');
     const target = room.members.find((x) => x.userId === toId && x.status === 'JOINED');
     if (!target) throw new WsError('BAD_REQUEST', 'Người nhận không ở trong phòng');
     room.hostUserId = toId;
     this.systemChat(room, `${target.displayName} trở thành chủ phòng`);
     this.roomUpdated(room);
-    if (BOT_IDS.includes(toId) && toId !== this.conn?.userId) this.scheduleBotHostStart(room, 20000);
+    if (BOT_IDS.includes(toId) && toId !== this.conn?.userId)
+      this.scheduleBotHostStart(room, 20000);
   }
 
   private chat(conn: Conn, raw: string) {
     const room = this.roomOf(conn.userId!);
     if (!room) throw new WsError('ROOM_NOT_FOUND', 'Bạn không ở trong phòng nào');
-    if (room.status !== 'WAITING') throw new WsError('ROOM_NOT_WAITING', 'Chỉ chat được khi phòng đang chờ');
+    if (room.status !== 'WAITING')
+      throw new WsError('ROOM_NOT_WAITING', 'Chỉ chat được khi phòng đang chờ');
     const content = raw.trim();
     if (!content) return;
     if (content.length > 300) throw new WsError('BAD_REQUEST', 'Tin nhắn tối đa 300 ký tự');
     const t = Date.now();
     conn.chatTimes = conn.chatTimes.filter((x) => t - x < CHAT_WINDOW_MS);
-    if (conn.chatTimes.length >= CHAT_LIMIT) throw new WsError('RATE_LIMITED', 'Bạn gửi quá nhanh (tối đa 5 tin / 10 giây)');
+    if (conn.chatTimes.length >= CHAT_LIMIT)
+      throw new WsError('RATE_LIMITED', 'Bạn gửi quá nhanh (tối đa 5 tin / 10 giây)');
     conn.chatTimes.push(t);
     this.postChat(room, conn.userId!, content);
     // người chơi ảo thỉnh thoảng đáp lời
     if (Math.random() < 0.45) {
       const bots = room.members.filter((m) => m.status === 'JOINED' && m.userId !== conn.userId);
-      if (bots.length) this.roomTimeout(room, () => this.postChat(room, pick(bots).userId, pick(REPLIES)), 1200 + Math.random() * 1500);
+      if (bots.length)
+        this.roomTimeout(
+          room,
+          () => this.postChat(room, pick(bots).userId, pick(REPLIES)),
+          1200 + Math.random() * 1500,
+        );
     }
   }
 
@@ -509,7 +607,14 @@ class MockServer {
 
   /** Thông báo hệ thống trong khung chat (userId = 0). */
   private systemChat(room: Room, content: string) {
-    const msg: ChatMessage = { id: db.seq.message++, roomId: room.id, userId: 0, displayName: 'Hệ thống', content, sentAt: nowIso() };
+    const msg: ChatMessage = {
+      id: db.seq.message++,
+      roomId: room.id,
+      userId: 0,
+      displayName: 'Hệ thống',
+      content,
+      sentAt: nowIso(),
+    };
     db.roomMessages.push(msg);
     this.toRoom(room, { type: 'CHAT_MESSAGE', payload: { message: msg } });
   }
@@ -535,7 +640,8 @@ class MockServer {
 
   private notifyLobby() {
     const c = this.conn;
-    if (c?.open && c.lobby) this.emit(c, { type: 'LOBBY_ROOMS', payload: { rooms: this.lobbyRooms() } });
+    if (c?.open && c.lobby)
+      this.emit(c, { type: 'LOBBY_ROOMS', payload: { rooms: this.lobbyRooms() } });
   }
 
   private freeBots(): number[] {
@@ -548,7 +654,12 @@ class MockServer {
     if (this.lobbyTimer) return;
     this.lobbyTimer = setInterval(() => {
       const me = this.conn?.userId;
-      const rooms = db.rooms.filter((r) => r.visibility === 'PUBLIC' && r.status === 'WAITING' && !r.members.some((m) => m.userId === me && m.status === 'JOINED'));
+      const rooms = db.rooms.filter(
+        (r) =>
+          r.visibility === 'PUBLIC' &&
+          r.status === 'WAITING' &&
+          !r.members.some((m) => m.userId === me && m.status === 'JOINED'),
+      );
       const roll = Math.random();
       const free = this.freeBots();
       if (roll < 0.45 && rooms.length && free.length) {
@@ -556,11 +667,15 @@ class MockServer {
         if (this.joinedCount(room) < room.maxPlayers) this.botJoin(room, pick(free));
       } else if (roll < 0.75 && rooms.length) {
         const room = pick(rooms);
-        const leavers = room.members.filter((m) => m.status === 'JOINED' && m.userId !== room.hostUserId);
+        const leavers = room.members.filter(
+          (m) => m.status === 'JOINED' && m.userId !== room.hostUserId,
+        );
         if (leavers.length) this.memberLeaves(room, pick(leavers).userId);
       } else if (free.length && db.rooms.filter((r) => r.status === 'WAITING').length < 8) {
         const host = userById(pick(free))!;
-        const sets = db.quizSets.filter((s) => s.visibility === 'PUBLIC' && !s.deletedAt && s.questions.length);
+        const sets = db.quizSets.filter(
+          (s) => s.visibility === 'PUBLIC' && !s.deletedAt && s.questions.length,
+        );
         if (!sets.length) return;
         const set = pick(sets);
         let code = randomRoomCode();
@@ -581,7 +696,15 @@ class MockServer {
           streakBonus: Math.random() < 0.5,
           status: 'WAITING',
           createdAt: nowIso(),
-          members: [{ userId: host.id, displayName: host.displayName, isGuest: false, status: 'JOINED', joinedAt: nowIso() }],
+          members: [
+            {
+              userId: host.id,
+              displayName: host.displayName,
+              isGuest: false,
+              status: 'JOINED',
+              joinedAt: nowIso(),
+            },
+          ],
         });
         this.notifyLobby();
       }
@@ -597,12 +720,24 @@ class MockServer {
     const u = userById(botId)!;
     const existing = room.members.find((m) => m.userId === botId);
     if (existing?.status === 'KICKED') return;
-    if (room.members.some((m) => m.status === 'JOINED' && normalizeName(m.displayName) === normalizeName(u.displayName))) return;
+    if (
+      room.members.some(
+        (m) =>
+          m.status === 'JOINED' && normalizeName(m.displayName) === normalizeName(u.displayName),
+      )
+    )
+      return;
     if (existing) {
       existing.status = 'JOINED';
       existing.joinedAt = nowIso();
     } else {
-      room.members.push({ userId: botId, displayName: u.displayName, isGuest: false, status: 'JOINED', joinedAt: nowIso() });
+      room.members.push({
+        userId: botId,
+        displayName: u.displayName,
+        isGuest: false,
+        status: 'JOINED',
+        joinedAt: nowIso(),
+      });
     }
     this.roomUpdated(room);
   }
@@ -622,51 +757,76 @@ class MockServer {
   private startRoomSim(room: Room, meId: number) {
     this.stopRoomSim(room);
     const others = () => room.members.filter((m) => m.status === 'JOINED' && m.userId !== meId);
-    this.roomTimeout(room, () => {
-      const o = others();
-      if (o.length) this.postChat(room, pick(o).userId, pick(GREETINGS));
-    }, 2500);
+    this.roomTimeout(
+      room,
+      () => {
+        const o = others();
+        if (o.length) this.postChat(room, pick(o).userId, pick(GREETINGS));
+      },
+      2500,
+    );
     // vài người chơi ảo vào phòng
     [5000, 11000].forEach((ms) =>
-      this.roomTimeout(room, () => {
-        if (room.status !== 'WAITING' || this.joinedCount(room) >= room.maxPlayers) return;
-        const free = this.freeBots();
-        if (!free.length) return;
-        const id = pick(free);
-        this.botJoin(room, id);
-        this.roomTimeout(room, () => this.postChat(room, id, pick(GREETINGS)), 1500);
-      }, ms),
+      this.roomTimeout(
+        room,
+        () => {
+          if (room.status !== 'WAITING' || this.joinedCount(room) >= room.maxPlayers) return;
+          const free = this.freeBots();
+          if (!free.length) return;
+          const id = pick(free);
+          this.botJoin(room, id);
+          this.roomTimeout(room, () => this.postChat(room, id, pick(GREETINGS)), 1500);
+        },
+        ms,
+      ),
     );
-    if (room.hostUserId !== meId && !this.autoStarted.has(room.id)) this.scheduleBotHostStart(room, 25000);
+    if (room.hostUserId !== meId && !this.autoStarted.has(room.id))
+      this.scheduleBotHostStart(room, 25000);
   }
 
   /** Chủ phòng là người chơi ảo: tự bắt đầu trận sau một lúc. */
   private scheduleBotHostStart(room: Room, afterMs: number) {
     this.autoStarted.add(room.id);
     const hostAtSchedule = room.hostUserId;
-    this.roomTimeout(room, () => {
-      if (room.status !== 'WAITING' || room.hostUserId !== hostAtSchedule) return;
-      this.postChat(room, room.hostUserId, 'Mọi người sẵn sàng chưa? 5 giây nữa mình bắt đầu nhé!');
-    }, afterMs - 5000);
-    this.roomTimeout(room, () => {
-      if (room.status !== 'WAITING' || room.hostUserId !== hostAtSchedule) return;
-      try {
-        this.startGame(room, room.hostUserId);
-      } catch {
-        /* chưa đủ điều kiện thì thôi */
-      }
-    }, afterMs);
+    this.roomTimeout(
+      room,
+      () => {
+        if (room.status !== 'WAITING' || room.hostUserId !== hostAtSchedule) return;
+        this.postChat(
+          room,
+          room.hostUserId,
+          'Mọi người sẵn sàng chưa? 5 giây nữa mình bắt đầu nhé!',
+        );
+      },
+      afterMs - 5000,
+    );
+    this.roomTimeout(
+      room,
+      () => {
+        if (room.status !== 'WAITING' || room.hostUserId !== hostAtSchedule) return;
+        try {
+          this.startGame(room, room.hostUserId);
+        } catch {
+          /* chưa đủ điều kiện thì thôi */
+        }
+      },
+      afterMs,
+    );
   }
 
   // ============================================================ trận
   private startGame(room: Room, starterId: number, hostPlays = true) {
     if (room.hostUserId !== starterId) throw new WsError('FORBIDDEN', 'Chỉ chủ phòng được bắt đầu');
-    if (room.status !== 'WAITING') throw new WsError('ROOM_NOT_WAITING', 'Phòng không ở trạng thái chờ');
+    if (room.status !== 'WAITING')
+      throw new WsError('ROOM_NOT_WAITING', 'Phòng không ở trạng thái chờ');
     if (this.runners.size && [...this.runners.values()].some((r) => r.room.id === room.id))
       throw new WsError('ROOM_NOT_WAITING', 'Phòng đã có trận đang chạy');
     const set = db.quizSets.find((s) => s.id === room.quizSetId && !s.deletedAt);
-    if (!set || set.questions.length === 0) throw new WsError('INVALID_QUIZ_SET', 'Hãy chọn một bộ đề có ít nhất 1 câu');
-    const members = room.members.filter((m) => m.status === 'JOINED' && (hostPlays || m.userId !== starterId));
+    if (!set || set.questions.length === 0)
+      throw new WsError('INVALID_QUIZ_SET', 'Hãy chọn một bộ đề có ít nhất 1 câu');
+    const members = room.members.filter(
+      (m) => m.status === 'JOINED' && (hostPlays || m.userId !== starterId),
+    );
     if (members.length < 1) throw new WsError('BAD_REQUEST', 'Phòng chưa có người chơi nào');
 
     // Chụp bộ đề: game_questions / game_choices có id riêng
@@ -715,13 +875,24 @@ class MockServer {
     this.stopRoomSim(room);
 
     const indices = questions.map((_, i) => i);
-    const r: Runner = { game, room, rt: new Map(), liveIndex: 0, liveClosed: true, liveTimer: null, timers: [] };
+    const r: Runner = {
+      game,
+      room,
+      rt: new Map(),
+      liveIndex: 0,
+      liveClosed: true,
+      liveTimer: null,
+      timers: [],
+    };
     for (const p of players) {
       r.rt.set(p.id, {
         isBot: p.userId !== meId,
         accuracy: 0.45 + Math.random() * 0.45,
         // BR16: chế độ đồng bộ chỉ xáo lựa chọn
-        order: room.shuffleQuestions && room.mode === 'SELF_PACED' ? seededShuffle(indices, p.shuffleSeed) : indices,
+        order:
+          room.shuffleQuestions && room.mode === 'SELF_PACED'
+            ? seededShuffle(indices, p.shuffleSeed)
+            : indices,
         pos: 0,
         timers: [],
       });
@@ -731,7 +902,15 @@ class MockServer {
     const startsAt = Date.now() + START_COUNTDOWN_MS;
     this.toGame(r, {
       type: 'GAME_STARTED',
-      payload: { gameId: game.id, mode: game.mode, questionCount: questions.length, startsAt, hostUserId: starterId, hostPlays, quizTitle: game.quizTitleSnapshot },
+      payload: {
+        gameId: game.id,
+        mode: game.mode,
+        questionCount: questions.length,
+        startsAt,
+        hostUserId: starterId,
+        hostPlays,
+        quizTitle: game.quizTitleSnapshot,
+      },
     });
     this.roomUpdated(room);
     this.broadcastLeaderboard(r);
@@ -749,12 +928,18 @@ class MockServer {
       displayName: p.displayName,
       totalScore: p.totalScore,
       correctCount: p.correctCount,
-      answeredCount: r.game.rounds.filter((x) => x.gamePlayerId === p.id && x.status !== 'ACTIVE' && x.status !== 'CANCELLED').length,
+      answeredCount: r.game.rounds.filter(
+        (x) => x.gamePlayerId === p.id && x.status !== 'ACTIVE' && x.status !== 'CANCELLED',
+      ).length,
       status: p.status,
       rank: 0,
     }));
     entries.sort((a, b) => b.totalScore - a.totalScore);
-    entries.forEach((e, i) => (e.rank = i > 0 && entries[i - 1].totalScore === e.totalScore ? entries[i - 1].rank : i + 1));
+    entries.forEach(
+      (e, i) =>
+        (e.rank =
+          i > 0 && entries[i - 1].totalScore === e.totalScore ? entries[i - 1].rank : i + 1),
+    );
     return entries;
   }
 
@@ -814,9 +999,16 @@ class MockServer {
   }
 
   /** Chốt lượt bằng đáp án. Tương đương UPDATE ... WHERE id = ? AND status = 'ACTIVE'. */
-  private submit(r: Runner, p: GamePlayer, roundId: string, choiceIds: number[], requestId?: string) {
+  private submit(
+    r: Runner,
+    p: GamePlayer,
+    roundId: string,
+    choiceIds: number[],
+    requestId?: string,
+  ) {
     const round = r.game.rounds.find((x) => x.id === roundId && x.gamePlayerId === p.id);
-    if (!round || round.status !== 'ACTIVE') throw new WsError('ROUND_NOT_ACTIVE', 'Lượt câu này đã đóng');
+    if (!round || round.status !== 'ACTIVE')
+      throw new WsError('ROUND_NOT_ACTIVE', 'Lượt câu này đã đóng');
     const t = Date.now();
     const deadline = Date.parse(round.deadlineAt);
     if (t >= deadline) {
@@ -826,16 +1018,29 @@ class MockServer {
     const q = r.game.questions.find((x) => x.id === round.gameQuestionId)!;
     const valid = new Set(q.choices.map((c) => c.id));
     const uniq = [...new Set(choiceIds)];
-    if (!uniq.length || uniq.some((id) => !valid.has(id)) || (q.type !== 'MULTIPLE' && uniq.length !== 1))
+    if (
+      !uniq.length ||
+      uniq.some((id) => !valid.has(id)) ||
+      (q.type !== 'MULTIPLE' && uniq.length !== 1)
+    )
       throw new WsError('INVALID_CHOICE', 'Lựa chọn không hợp lệ');
 
     // BR17: nhiều đáp án chỉ đúng khi khớp hoàn toàn
-    const ok = sameSet(uniq, q.choices.filter((c) => c.isCorrect).map((c) => c.id));
+    const ok = sameSet(
+      uniq,
+      q.choices.filter((c) => c.isCorrect).map((c) => c.id),
+    );
     const score = ok ? calcScore(q.points, deadline - t, q.timeLimitMs) : 0;
     p.currentStreak = ok ? p.currentStreak + 1 : 0;
     p.bestStreak = Math.max(p.bestStreak, p.currentStreak);
     const bonus = ok && r.game.streakBonus ? streakBonus(p.currentStreak) : 0;
-    Object.assign(round, { status: ok ? 'CORRECT' : 'WRONG', answeredAt: nowIso(), score, bonus, choiceIds: uniq });
+    Object.assign(round, {
+      status: ok ? 'CORRECT' : 'WRONG',
+      answeredAt: nowIso(),
+      score,
+      bonus,
+      choiceIds: uniq,
+    });
     p.totalScore += score + bonus;
     if (ok) p.correctCount++;
 
@@ -843,7 +1048,14 @@ class MockServer {
       p.userId,
       {
         type: 'ANSWER_RECORDED',
-        payload: { roundId, result: ok ? 'CORRECT' : 'WRONG', score, bonus, totalScore: p.totalScore, streak: p.currentStreak },
+        payload: {
+          roundId,
+          result: ok ? 'CORRECT' : 'WRONG',
+          score,
+          bonus,
+          totalScore: p.totalScore,
+          streak: p.currentStreak,
+        },
       },
       requestId,
     );
@@ -856,7 +1068,10 @@ class MockServer {
     round.status = 'TIMEOUT';
     round.score = 0;
     p.currentStreak = 0;
-    this.toUser(p.userId, { type: 'QUESTION_TIMED_OUT', payload: { roundId: round.id, score: 0, totalScore: p.totalScore } });
+    this.toUser(p.userId, {
+      type: 'QUESTION_TIMED_OUT',
+      payload: { roundId: round.id, score: 0, totalScore: p.totalScore },
+    });
     if (advance) {
       this.broadcastLeaderboard(r);
       this.afterRoundClosed(r, p);
@@ -887,7 +1102,10 @@ class MockServer {
     const q = r.game.questions[rt.order[rt.pos]];
     const round = this.createRound(r, p, q, Date.now() + q.timeLimitMs);
     rt.timers.push(setTimeout(() => this.timeoutRound(r, p, round), q.timeLimitMs));
-    this.toUser(p.userId, { type: 'QUESTION_STARTED', payload: { question: this.questionView(r, p, round, rt.pos) } });
+    this.toUser(p.userId, {
+      type: 'QUESTION_STARTED',
+      payload: { question: this.questionView(r, p, round, rt.pos) },
+    });
     if (rt.isBot) this.scheduleBot(r, p, round, q);
   }
 
@@ -896,7 +1114,11 @@ class MockServer {
     p.completedAt = nowIso();
     this.toUser(p.userId, {
       type: 'PLAYER_FINISHED',
-      payload: { totalScore: p.totalScore, correctCount: p.correctCount, questionCount: r.game.questions.length },
+      payload: {
+        totalScore: p.totalScore,
+        correctCount: p.correctCount,
+        questionCount: r.game.questions.length,
+      },
     });
     this.broadcastLeaderboard(r);
     this.checkFinish(r);
@@ -904,7 +1126,8 @@ class MockServer {
 
   private checkFinish(r: Runner) {
     if (r.game.status !== 'RUNNING') return;
-    if (r.game.players.every((p) => p.status === 'COMPLETED' || p.status === 'LEFT')) this.finish(r);
+    if (r.game.players.every((p) => p.status === 'COMPLETED' || p.status === 'LEFT'))
+      this.finish(r);
   }
 
   // ----- đồng bộ
@@ -914,10 +1137,15 @@ class MockServer {
     const q = r.game.questions[r.liveIndex];
     const deadline = Date.now() + q.timeLimitMs;
     r.liveClosed = false;
-    for (const p of r.game.players.filter((x) => x.status === 'PLAYING' || x.status === 'DISCONNECTED')) {
+    for (const p of r.game.players.filter(
+      (x) => x.status === 'PLAYING' || x.status === 'DISCONNECTED',
+    )) {
       const round = this.createRound(r, p, q, deadline);
       if (p.status === 'PLAYING')
-        this.toUser(p.userId, { type: 'QUESTION_STARTED', payload: { question: this.questionView(r, p, round, r.liveIndex) } });
+        this.toUser(p.userId, {
+          type: 'QUESTION_STARTED',
+          payload: { question: this.questionView(r, p, round, r.liveIndex) },
+        });
       if (r.rt.get(p.id)!.isBot) this.scheduleBot(r, p, round, q);
     }
     r.liveTimer = setTimeout(() => this.closeLive(r), q.timeLimitMs);
@@ -963,7 +1191,9 @@ class MockServer {
   }
 
   private finishLive(r: Runner) {
-    for (const p of r.game.players.filter((x) => x.status === 'PLAYING' || x.status === 'DISCONNECTED')) {
+    for (const p of r.game.players.filter(
+      (x) => x.status === 'PLAYING' || x.status === 'DISCONNECTED',
+    )) {
       p.status = 'COMPLETED';
       p.completedAt = nowIso();
     }
@@ -975,14 +1205,21 @@ class MockServer {
     rt.timers.forEach(clearTimeout);
     rt.timers = [];
     p.status = 'LEFT';
-    r.game.rounds.filter((x) => x.gamePlayerId === p.id && x.status === 'ACTIVE').forEach((x) => (x.status = 'CANCELLED'));
-    this.toGame(r, { type: 'PLAYER_CONNECTION_CHANGED', payload: { userId: p.userId, displayName: p.displayName, status: 'LEFT' } });
+    r.game.rounds
+      .filter((x) => x.gamePlayerId === p.id && x.status === 'ACTIVE')
+      .forEach((x) => (x.status = 'CANCELLED'));
+    this.toGame(r, {
+      type: 'PLAYER_CONNECTION_CHANGED',
+      payload: { userId: p.userId, displayName: p.displayName, status: 'LEFT' },
+    });
     this.broadcastLeaderboard(r);
     if (r.game.mode === 'LIVE' && !r.liveClosed) {
       const q = r.game.questions[r.liveIndex];
-      if (!r.game.rounds.some((x) => x.gameQuestionId === q.id && x.status === 'ACTIVE')) this.closeLive(r);
+      if (!r.game.rounds.some((x) => x.gameQuestionId === q.id && x.status === 'ACTIVE'))
+        this.closeLive(r);
     }
-    if (r.game.players.every((x) => x.status === 'LEFT' || x.status === 'COMPLETED')) this.finish(r);
+    if (r.game.players.every((x) => x.status === 'LEFT' || x.status === 'COMPLETED'))
+      this.finish(r);
   }
 
   private finish(r: Runner) {
@@ -996,23 +1233,38 @@ class MockServer {
     game.endedAt = nowIso();
     assignRanks(game.players);
     this.runners.delete(game.id);
-    this.toGame(r, { type: 'GAME_FINISHED', payload: { gameId: game.id, standings: this.leaderboard(r) } });
+    this.toGame(r, {
+      type: 'GAME_FINISHED',
+      payload: { gameId: game.id, standings: this.leaderboard(r) },
+    });
     // BR13: phòng về trạng thái chờ
     room.status = this.joinedCount(room) > 0 ? 'WAITING' : 'CLOSED';
     this.roomUpdated(room);
     const meId = this.conn?.userId;
-    if (meId != null && room.status === 'WAITING' && room.members.some((m) => m.userId === meId && m.status === 'JOINED')) {
+    if (
+      meId != null &&
+      room.status === 'WAITING' &&
+      room.members.some((m) => m.userId === meId && m.status === 'JOINED')
+    ) {
       this.startRoomSim(room, meId);
       if (room.hostUserId !== meId) {
         // chủ phòng ảo nhường quyền để người dùng tự cấu hình và chơi lại
         const host = room.hostUserId;
-        this.roomTimeout(room, () => {
-          if (room.status !== 'WAITING' || room.hostUserId !== host) return;
-          const me = room.members.find((m) => m.userId === meId && m.status === 'JOINED');
-          if (!me) return;
-          this.postChat(room, host, `Mình nhường chủ phòng cho ${me.displayName} nhé, chơi lại đi!`);
-          this.transferHost(host, meId);
-        }, 4000);
+        this.roomTimeout(
+          room,
+          () => {
+            if (room.status !== 'WAITING' || room.hostUserId !== host) return;
+            const me = room.members.find((m) => m.userId === meId && m.status === 'JOINED');
+            if (!me) return;
+            this.postChat(
+              room,
+              host,
+              `Mình nhường chủ phòng cho ${me.displayName} nhé, chơi lại đi!`,
+            );
+            this.transferHost(host, meId);
+          },
+          4000,
+        );
       }
     }
   }
@@ -1024,10 +1276,13 @@ class MockServer {
     if (!r) throw new WsError('BAD_REQUEST', 'Bạn không còn trong trận nào');
     if (p?.status === 'DISCONNECTED') {
       p.status = 'PLAYING';
-      this.toGame(r, { type: 'PLAYER_CONNECTION_CHANGED', payload: { userId, displayName: p.displayName, status: 'RECONNECTED' } });
+      this.toGame(r, {
+        type: 'PLAYER_CONNECTION_CHANGED',
+        payload: { userId, displayName: p.displayName, status: 'RECONNECTED' },
+      });
     }
-    const active = p && r.game.rounds.find(x => x.gamePlayerId === p.id && x.status === 'ACTIVE');
-    const index = r.game.mode === 'LIVE' ? r.liveIndex : (p ? r.rt.get(p.id)!.pos : 0);
+    const active = p && r.game.rounds.find((x) => x.gamePlayerId === p.id && x.status === 'ACTIVE');
+    const index = r.game.mode === 'LIVE' ? r.liveIndex : p ? r.rt.get(p.id)!.pos : 0;
     this.reply(conn, rid, {
       type: 'GAME_STATE',
       payload: {

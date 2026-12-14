@@ -7,10 +7,17 @@ import { toUser } from './auth-api';
 
 function toRoom(room: WireRoom): Room {
   return {
-    ...room, id: room.roomId, roomVersion: room.roomVersion,
-    status: room.status as Room['status'], visibility: room.visibility as Room['visibility'],
-    quizSetId: room.quizSetId, mode: 'SELF_PACED', questionTimeMs: room.questionTimeMs,
-    shuffleQuestions: true, streakBonus: false, createdAt: '',
+    ...room,
+    id: room.roomId,
+    roomVersion: room.roomVersion,
+    status: room.status as Room['status'],
+    visibility: room.visibility as Room['visibility'],
+    quizSetId: room.quizSetId,
+    mode: 'SELF_PACED',
+    questionTimeMs: room.questionTimeMs,
+    shuffleQuestions: true,
+    streakBonus: false,
+    createdAt: '',
     members: room.members.map((member) => ({ ...member, status: 'JOINED', joinedAt: '' })),
   };
 }
@@ -18,16 +25,24 @@ function toRoom(room: WireRoom): Room {
 const NO_MESSAGES: ChatMessage[] = [];
 
 const statuses: Record<string, ConnStatus> = {
-  idle: 'IDLE', connecting: 'CONNECTING', connected: 'OPEN', reconnecting: 'RECONNECTING', expired: 'CLOSED', replaced: 'REPLACED',
+  idle: 'IDLE',
+  connecting: 'CONNECTING',
+  connected: 'OPEN',
+  reconnecting: 'RECONNECTING',
+  expired: 'CLOSED',
+  replaced: 'REPLACED',
 };
 
 /** Adapt the real room backend to the existing Router/Zustand screens. */
 export class BackendRoomSocket {
   private lastEvent = '';
-  private transport = new RoomConnection((dir, type, body) => {
-    if (dir === 'in') this.lastEvent = type;
-    pushLog(dir, type, body);
-  }, (event) => this.handleEvent(event));
+  private transport = new RoomConnection(
+    (dir, type, body) => {
+      if (dir === 'in') this.lastEvent = type;
+      pushLog(dir, type, body);
+    },
+    (event) => this.handleEvent(event),
+  );
   private token: string | null = null;
   private lastMessage = '';
 
@@ -36,16 +51,24 @@ export class BackendRoomSocket {
       const state = this.transport.getSnapshot();
       const previous = useLive.getState().room;
       useLive.setState({
-        status: statuses[state.status], pending: state.pending,
+        status: statuses[state.status],
+        pending: state.pending,
         me: state.user ? toUser(state.user) : null,
         room: state.room ? toRoom(state.room) : null,
         // Chỉ hiện tin của đúng phòng đang ở, để rời phòng A sang B không lẫn tin.
-        messages: state.chat && state.room && state.chat.roomId === state.room.roomId ? state.chat.messages : NO_MESSAGES,
+        messages:
+          state.chat && state.room && state.chat.roomId === state.room.roomId
+            ? state.chat.messages
+            : NO_MESSAGES,
       });
       if (state.message && state.message !== this.lastMessage) notify(state.message, 'info');
       this.lastMessage = state.message;
       // Leave/kick/closed is acknowledged before navigating away.
-      if (previous && !state.room && ['ROOM_LEFT', 'ROOM_CLOSED', 'MEMBER_KICKED'].includes(this.lastEvent)) {
+      if (
+        previous &&
+        !state.room &&
+        ['ROOM_LEFT', 'ROOM_CLOSED', 'MEMBER_KICKED'].includes(this.lastEvent)
+      ) {
         if (this.lastEvent === 'ROOM_CLOSED' && useLive.getState().game?.standings) return;
         useLive.setState({ game: null });
         navigateTo('/lobby');
@@ -57,7 +80,11 @@ export class BackendRoomSocket {
     const user = useAuth.getState().user;
     if (!user) return;
     this.token = token;
-    this.transport.start(token, { userId: user.id, displayName: user.displayName, isGuest: user.isGuest });
+    this.transport.start(token, {
+      userId: user.id,
+      displayName: user.displayName,
+      isGuest: user.isGuest,
+    });
   }
   disconnect() {
     this.token = null;
@@ -77,10 +104,14 @@ export class BackendRoomSocket {
     useLive.setState({ lobbyWanted: false });
     this.transport.sendLobbySubscription(false);
   }
-  private handleEvent(event : Event){
+  private handleEvent(event: Event) {
     if (event.type === 'AUTH_OK') {
       useLive.setState({ gameRecovery: event.payload.hasRoom ? 'pending' : 'ready' });
-      if (!event.payload.hasRoom && useLive.getState().game && !useLive.getState().game?.standings) {
+      if (
+        !event.payload.hasRoom &&
+        useLive.getState().game &&
+        !useLive.getState().game?.standings
+      ) {
         useLive.setState({ game: null });
         if (location.pathname === '/play') navigateTo('/lobby');
       }
@@ -102,20 +133,24 @@ export class BackendRoomSocket {
         navigateTo(`/games/${previous.gameId}/result`);
       }
     }
-    if(event.type === 'GAME_STARTED' || event.type === 'GAME_RESUMED'){
+    if (event.type === 'GAME_STARTED' || event.type === 'GAME_RESUMED') {
       const resumed = event.type === 'GAME_RESUMED';
       const payload = resumed ? event.payload.game : event.payload;
       const entries: LeaderboardEntry[] = resumed ? event.payload.entries : [];
       const currentUserId = useAuth.getState().user?.id;
-      const player = entries.find(entry => entry.userId === currentUserId);
+      const player = entries.find((entry) => entry.userId === currentUserId);
       const previousAnswer = useLive.getState().game?.answer;
-      const replayingAnswer = resumed && this.transport.getSnapshot().pending && previousAnswer?.pending
-        && previousAnswer.roundId === event.payload.question?.roundId;
-      const isSpectator = currentUserId !== undefined && currentUserId === payload.hostUserId && !payload.hostPlays;
+      const replayingAnswer =
+        resumed &&
+        this.transport.getSnapshot().pending &&
+        previousAnswer?.pending &&
+        previousAnswer.roundId === event.payload.question?.roundId;
+      const isSpectator =
+        currentUserId !== undefined && currentUserId === payload.hostUserId && !payload.hostPlays;
       useLive.setState({
         gameRecovery: 'ready',
         serverOffset: event.serverTime - Date.now(),
-        game:{
+        game: {
           gameId: payload.gameId,
           isSpectator,
           mode: payload.mode,
@@ -135,7 +170,7 @@ export class BackendRoomSocket {
       navigateTo('/play');
       return;
     }
-    if(event.type === 'QUESTION_STARTED'){
+    if (event.type === 'QUESTION_STARTED') {
       const game = useLive.getState().game;
       if (!game) return;
       useLive.setState({
@@ -149,11 +184,11 @@ export class BackendRoomSocket {
       });
       return;
     }
-    if(event.type ==='PLAYER_FINISHED'){
+    if (event.type === 'PLAYER_FINISHED') {
       const game = useLive.getState().game;
-      if(!game) return;
+      if (!game) return;
       useLive.setState({
-        game:{
+        game: {
           ...game,
           finishedSelf: true,
           question: null,
@@ -161,11 +196,10 @@ export class BackendRoomSocket {
         },
       });
       return;
-
     }
     if (event.type === 'LEADERBOARD_UPDATED') {
       const game = useLive.getState().game;
-      if(!game) return;
+      if (!game) return;
       const entries: LeaderboardEntry[] = event.payload.entries;
       useLive.setState({
         game: {
@@ -194,10 +228,10 @@ export class BackendRoomSocket {
     const payload = event.payload;
     const game = useLive.getState().game;
     const isTimeout = event.type === 'QUESTION_TIMED_OUT';
-    if(!game || !game.question ) return;
-    if(game.question.roundId !== payload.roundId) return;
+    if (!game || !game.question) return;
+    if (game.question.roundId !== payload.roundId) return;
     let choiceIds: number[] = [];
-    if(game.answer && game.answer.roundId === payload.roundId){
+    if (game.answer && game.answer.roundId === payload.roundId) {
       choiceIds = game.answer.choiceIds;
     }
     useLive.setState({
@@ -208,11 +242,11 @@ export class BackendRoomSocket {
           roundId: payload.roundId,
           choiceIds: choiceIds,
           pending: false,
-          result: isTimeout ? 'TIMEOUT' :  payload.result,
+          result: isTimeout ? 'TIMEOUT' : payload.result,
           score: payload.score,
           bonus: isTimeout ? 0 : payload.bonus,
-          streak: isTimeout ? 0 : payload.streak
-        }
+          streak: isTimeout ? 0 : payload.streak,
+        },
       },
     });
   }
@@ -228,9 +262,18 @@ export class BackendRoomSocket {
       return false;
     }
   }
-  async createRoom(title: string, visibility: 'PUBLIC' | 'PRIVATE', password: string | null, displayName?: string, maxPlayers = 20) {
+  async createRoom(
+    title: string,
+    visibility: 'PUBLIC' | 'PRIVATE',
+    password: string | null,
+    displayName?: string,
+    maxPlayers = 20,
+  ) {
     const ok = await this.command('CREATE_ROOM', {
-      title, visibility, password, maxPlayers,
+      title,
+      visibility,
+      password,
+      maxPlayers,
       displayName: displayName ?? useAuth.getState().user?.displayName,
     });
     const room = useLive.getState().room;
@@ -239,7 +282,8 @@ export class BackendRoomSocket {
   }
   async joinRoom(roomCode: string, password?: string, displayName?: string) {
     const ok = await this.command('JOIN_ROOM', {
-      roomCode: roomCode.trim().toUpperCase(), password,
+      roomCode: roomCode.trim().toUpperCase(),
+      password,
       displayName: displayName ?? useAuth.getState().user?.displayName,
     });
     const room = useLive.getState().room;
@@ -257,7 +301,9 @@ export class BackendRoomSocket {
       return false;
     }
   }
-  leaveRoom() { return useLive.getState().room ? this.command('LEAVE_ROOM') : Promise.resolve(true); }
+  leaveRoom() {
+    return useLive.getState().room ? this.command('LEAVE_ROOM') : Promise.resolve(true);
+  }
   send(message: ClientMessage, _silent = false): string | null {
     if (message.type === 'LEAVE_GAME' || message.type === 'END_GAME') {
       void this.command(message.type, message.payload);
@@ -267,14 +313,18 @@ export class BackendRoomSocket {
       void this.command(message.type, { targetUserId: message.payload.userId });
       return message.type;
     }
-    if(message.type === 'SUBMIT_ANSWER'){
+    if (message.type === 'SUBMIT_ANSWER') {
       const { roundId } = message.payload;
       try {
         const acknowledgement = this.transport.send(message.type, message.payload);
         void acknowledgement.catch(() => {
           const game = useLive.getState().game;
-          if (game?.question?.roundId === roundId && game.answer?.pending
-              && this.transport.getSnapshot().status === 'connected' && this.token) {
+          if (
+            game?.question?.roundId === roundId &&
+            game.answer?.pending &&
+            this.transport.getSnapshot().status === 'connected' &&
+            this.token
+          ) {
             this.reconnectNow();
           }
         });
@@ -284,11 +334,11 @@ export class BackendRoomSocket {
         return null;
       }
     }
-    if(message.type === 'UPDATE_ROOM_CONFIG'){
+    if (message.type === 'UPDATE_ROOM_CONFIG') {
       void this.command(message.type, message.payload);
       return message.type;
     }
-    if(message.type === 'START_GAME'){
+    if (message.type === 'START_GAME') {
       void this.command(message.type, message.payload);
       return message.type;
     }

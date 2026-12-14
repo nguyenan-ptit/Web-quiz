@@ -53,7 +53,11 @@ class QuizSocket {
   }
 
   private open() {
-    useLive.setState({ status: this.attempt > 0 ? 'RECONNECTING' : 'CONNECTING', gameRecovery: 'pending', retryAt: null });
+    useLive.setState({
+      status: this.attempt > 0 ? 'RECONNECTING' : 'CONNECTING',
+      gameRecovery: 'pending',
+      retryAt: null,
+    });
     const ws = new MockWebSocket(WS_URL);
     this.ws = ws;
     ws.onopen = () => {
@@ -83,7 +87,11 @@ class QuizSocket {
       }
       const delay = BACKOFF[Math.min(this.attempt, BACKOFF.length - 1)];
       this.attempt++;
-      useLive.setState({ status: 'RECONNECTING', retryAt: Date.now() + delay, attempt: this.attempt });
+      useLive.setState({
+        status: 'RECONNECTING',
+        retryAt: Date.now() + delay,
+        attempt: this.attempt,
+      });
       this.retryTimer = setTimeout(() => this.open(), delay);
     };
   }
@@ -101,7 +109,8 @@ class QuizSocket {
     }
     pushLog('out', msg.type, env);
     ws.send(JSON.stringify(env));
-    if (msg.type === 'SUBMIT_ANSWER') this.answerRequest = { id: requestId, roundId: msg.payload.roundId };
+    if (msg.type === 'SUBMIT_ANSWER')
+      this.answerRequest = { id: requestId, roundId: msg.payload.roundId };
     return requestId;
   }
 
@@ -114,7 +123,13 @@ class QuizSocket {
     useLive.setState({ lobbyWanted: false });
     this.send({ type: 'LOBBY_UNSUBSCRIBE' }, true);
   }
-  createRoom(title: string, visibility: 'PUBLIC' | 'PRIVATE', password: string | null, _displayName?: string, _maxPlayers = 20) {
+  createRoom(
+    title: string,
+    visibility: 'PUBLIC' | 'PRIVATE',
+    password: string | null,
+    _displayName?: string,
+    _maxPlayers = 20,
+  ) {
     this.wantJoinNav = true;
     this.send({ type: 'CREATE_ROOM', payload: { title, visibility, password } });
   }
@@ -135,7 +150,10 @@ class QuizSocket {
     const submitted = this.answerRequest;
     if (submitted && env.requestId === submitted.id) {
       this.answerRequest = null;
-      if (env.type === 'ERROR' && useLive.getState().game?.question?.roundId === submitted.roundId) {
+      if (
+        env.type === 'ERROR' &&
+        useLive.getState().game?.question?.roundId === submitted.roundId
+      ) {
         this.send({ type: 'RESUME' }, true);
       }
     }
@@ -144,8 +162,12 @@ class QuizSocket {
 
     switch (env.type) {
       case 'AUTH_OK': {
-        set({ status: 'OPEN', me: env.payload.user, serverOffset: env.serverTime - Date.now(),
-          gameRecovery: env.payload.gameId ? 'pending' : 'ready' });
+        set({
+          status: 'OPEN',
+          me: env.payload.user,
+          serverOffset: env.serverTime - Date.now(),
+          gameRecovery: env.payload.gameId ? 'pending' : 'ready',
+        });
         const { gameId, roomCode } = env.payload;
         if (gameId) this.send({ type: 'RESUME' }, true);
         else if (roomCode) this.send({ type: 'JOIN_ROOM', payload: { roomCode } }, true);
@@ -173,7 +195,11 @@ class QuizSocket {
       }
       case 'ROOM_UPDATED': {
         const { room, quizTitle, quizQuestionCount } = env.payload;
-        set((s) => (s.room?.id === room.id ? { room, roomQuizTitle: quizTitle, roomQuizCount: quizQuestionCount } : {}));
+        set((s) =>
+          s.room?.id === room.id
+            ? { room, roomQuizTitle: quizTitle, roomQuizCount: quizQuestionCount }
+            : {},
+        );
         return;
       }
       case 'MEMBER_KICKED':
@@ -208,24 +234,63 @@ class QuizSocket {
         return;
       }
       case 'QUESTION_STARTED':
-        patchGame(() => ({ question: env.payload.question, answer: null, liveResult: null, startsAt: null }));
+        patchGame(() => ({
+          question: env.payload.question,
+          answer: null,
+          liveResult: null,
+          startsAt: null,
+        }));
         return;
       case 'ANSWER_RECORDED': {
         const p = env.payload;
         patchGame((g) => ({
           totalScore: p.totalScore,
-          answer: g.answer && g.answer.roundId === p.roundId
-            ? { ...g.answer, pending: false, result: p.result, score: p.score, bonus: p.bonus, streak: p.streak }
-            : { roundId: p.roundId, choiceIds: [], pending: false, result: p.result, score: p.score, bonus: p.bonus, streak: p.streak },
-          history: [...g.history, { index: g.question?.index ?? g.history.length, result: p.result, score: p.score + p.bonus }],
+          answer:
+            g.answer && g.answer.roundId === p.roundId
+              ? {
+                  ...g.answer,
+                  pending: false,
+                  result: p.result,
+                  score: p.score,
+                  bonus: p.bonus,
+                  streak: p.streak,
+                }
+              : {
+                  roundId: p.roundId,
+                  choiceIds: [],
+                  pending: false,
+                  result: p.result,
+                  score: p.score,
+                  bonus: p.bonus,
+                  streak: p.streak,
+                },
+          history: [
+            ...g.history,
+            {
+              index: g.question?.index ?? g.history.length,
+              result: p.result,
+              score: p.score + p.bonus,
+            },
+          ],
         }));
         return;
       }
       case 'QUESTION_TIMED_OUT':
         patchGame((g) => ({
           totalScore: env.payload.totalScore,
-          answer: { roundId: env.payload.roundId, choiceIds: g.answer?.choiceIds ?? [], pending: false, result: 'TIMEOUT', score: 0, bonus: 0, streak: 0 },
-          history: [...g.history, { index: g.question?.index ?? g.history.length, result: 'TIMEOUT', score: 0 }],
+          answer: {
+            roundId: env.payload.roundId,
+            choiceIds: g.answer?.choiceIds ?? [],
+            pending: false,
+            result: 'TIMEOUT',
+            score: 0,
+            bonus: 0,
+            streak: 0,
+          },
+          history: [
+            ...g.history,
+            { index: g.question?.index ?? g.history.length, result: 'TIMEOUT', score: 0 },
+          ],
         }));
         return;
       case 'QUESTION_RESULT':
@@ -247,7 +312,11 @@ class QuizSocket {
         return;
       }
       case 'PLAYER_FINISHED':
-        patchGame(() => ({ finishedSelf: true, question: null, totalScore: env.payload.totalScore }));
+        patchGame(() => ({
+          finishedSelf: true,
+          question: null,
+          totalScore: env.payload.totalScore,
+        }));
         return;
       case 'GAME_STATE': {
         const p = env.payload;
@@ -261,7 +330,12 @@ class QuizSocket {
             questionCount: p.questionCount,
             startsAt: null,
             question: p.question,
-            answer: s.game?.answer && !s.game.answer.pending && s.game.answer.roundId === p.question?.roundId ? s.game.answer : null,
+            answer:
+              s.game?.answer &&
+              !s.game.answer.pending &&
+              s.game.answer.roundId === p.question?.roundId
+                ? s.game.answer
+                : null,
             liveResult: null,
             totalScore: p.totalScore,
             leaderboard: p.leaderboard,

@@ -48,7 +48,13 @@ function MockRoomPage() {
             <label className="field">
               <span className="field-label">Mật khẩu phòng (nếu phòng yêu cầu)</span>
               <div className="row gap-8">
-                <input type="password" name="room-password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" />
+                <input
+                  type="password"
+                  name="room-password"
+                  value={pw}
+                  onChange={(e) => setPw(e.target.value)}
+                  autoComplete="new-password"
+                />
                 <button className="btn">Thử lại</button>
               </div>
             </label>
@@ -154,12 +160,21 @@ function MockRoomPage() {
 
 function RoomChat({ meId, disabled }: { meId: number; disabled: boolean }) {
   const messages = useLive((s) => s.messages);
-  return <Chat messages={messages} meId={meId} disabled={disabled} onSend={(content) => quizSocket.sendChat(content)} />;
+  return (
+    <Chat
+      messages={messages}
+      meId={meId}
+      disabled={disabled}
+      onSend={(content) => quizSocket.sendChat(content)}
+    />
+  );
 }
 
 function MemberList({ room, meId, isHost }: { room: Room; meId: number; isHost: boolean }) {
   const [confirm, setConfirm] = useState<{ kind: 'kick' | 'host'; m: RoomMember } | null>(null);
-  const members = room.members.filter((m) => m.status === 'JOINED').sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
+  const members = room.members
+    .filter((m) => m.status === 'JOINED')
+    .sort((a, b) => a.joinedAt.localeCompare(b.joinedAt));
   const free = room.maxPlayers - members.length;
   return (
     <>
@@ -183,10 +198,16 @@ function MemberList({ room, meId, isHost }: { room: Room; meId: number; isHost: 
             </div>
             {isHost && m.userId !== meId && room.status === 'WAITING' && (
               <div className="member-actions">
-                <button className="btn btn-xs btn-quiet" onClick={() => setConfirm({ kind: 'host', m })}>
+                <button
+                  className="btn btn-xs btn-quiet"
+                  onClick={() => setConfirm({ kind: 'host', m })}
+                >
                   Trao quyền
                 </button>
-                <button className="btn btn-xs btn-danger-quiet" onClick={() => setConfirm({ kind: 'kick', m })}>
+                <button
+                  className="btn btn-xs btn-danger-quiet"
+                  onClick={() => setConfirm({ kind: 'kick', m })}
+                >
                   Mời ra
                 </button>
               </div>
@@ -197,7 +218,11 @@ function MemberList({ room, meId, isHost }: { room: Room; meId: number; isHost: 
       <p className="seats-left">{free > 0 ? `Còn ${free} chỗ trống` : 'Phòng đã đủ người'}</p>
       {confirm && (
         <Modal
-          title={confirm.kind === 'kick' ? `Mời ${confirm.m.displayName} ra khỏi phòng?` : `Trao quyền chủ phòng cho ${confirm.m.displayName}?`}
+          title={
+            confirm.kind === 'kick'
+              ? `Mời ${confirm.m.displayName} ra khỏi phòng?`
+              : `Trao quyền chủ phòng cho ${confirm.m.displayName}?`
+          }
           onClose={() => setConfirm(null)}
           footer={
             <>
@@ -220,7 +245,11 @@ function MemberList({ room, meId, isHost }: { room: Room; meId: number; isHost: 
             </>
           }
         >
-          <p>{confirm.kind === 'kick' ? 'Người bị mời ra sẽ không vào lại được phòng này.' : 'Bạn vẫn ở lại phòng như một người chơi bình thường.'}</p>
+          <p>
+            {confirm.kind === 'kick'
+              ? 'Người bị mời ra sẽ không vào lại được phòng này.'
+              : 'Bạn vẫn ở lại phòng như một người chơi bình thường.'}
+          </p>
         </Modal>
       )}
     </>
@@ -230,29 +259,41 @@ function MemberList({ room, meId, isHost }: { room: Room; meId: number; isHost: 
 function RoomConfigPanel({ room, editable }: { room: Room; editable: boolean }) {
   const quizTitle = useLive((s) => s.roomQuizTitle);
   const quizCount = useLive((s) => s.roomQuizCount);
-  const { data: sets } = useQuery({ queryKey: ['quiz-sets', 'selectable'], queryFn: quizSetApi.selectable, enabled: editable });
+  const { data: sets } = useQuery({
+    queryKey: ['quiz-sets', 'selectable'],
+    queryFn: quizSetApi.selectable,
+    enabled: editable,
+  });
   const [timeSec, setTimeSec] = useState(String(room.questionTimeMs / 1000));
   const [maxP, setMaxP] = useState(String(room.maxPlayers));
   useEffect(() => setTimeSec(String(room.questionTimeMs / 1000)), [room.questionTimeMs]);
   useEffect(() => setMaxP(String(room.maxPlayers)), [room.maxPlayers]);
 
-  const update = (cfg: Partial<RoomConfig>) => quizSocket.send({ type: 'UPDATE_ROOM_CONFIG', payload: cfg });
+  const update = (cfg: Partial<RoomConfig>) =>
+    quizSocket.send({ type: 'UPDATE_ROOM_CONFIG', payload: cfg });
 
   return (
     <div className="config">
       <label className="field">
         <span className="field-label">Bộ đề</span>
         {editable ? (
-          <select name="quiz-set" value={room.quizSetId ?? ''} onChange={(e) => update({ quizSetId: e.target.value ? Number(e.target.value) : null })}>
+          <select
+            name="quiz-set"
+            value={room.quizSetId ?? ''}
+            onChange={(e) => update({ quizSetId: e.target.value ? Number(e.target.value) : null })}
+          >
             <option value="">Chọn bộ đề…</option>
             {sets?.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.title} · {s.questionCount} câu {s.visibility === 'PRIVATE' ? '(riêng tư)' : `· ${s.ownerName}`}
+                {s.title} · {s.questionCount} câu{' '}
+                {s.visibility === 'PRIVATE' ? '(riêng tư)' : `· ${s.ownerName}`}
               </option>
             ))}
           </select>
         ) : (
-          <div className="readonly">{quizTitle ? `${quizTitle} · ${quizCount} câu` : 'Chưa chọn'}</div>
+          <div className="readonly">
+            {quizTitle ? `${quizTitle} · ${quizCount} câu` : 'Chưa chọn'}
+          </div>
         )}
       </label>
 
@@ -260,7 +301,15 @@ function RoomConfigPanel({ room, editable }: { room: Room; editable: boolean }) 
         <legend className="field-label">Chế độ</legend>
         <div className="segmented" role="radiogroup" aria-label="Chế độ chơi">
           {(['SELF_PACED', 'LIVE'] as const).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={room.mode === m} disabled={!editable} className={room.mode === m ? 'active' : ''} onClick={() => update({ mode: m })}>
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={room.mode === m}
+              disabled={!editable}
+              className={room.mode === m ? 'active' : ''}
+              onClick={() => update({ mode: m })}
+            >
               {MODE_LABEL[m]}
             </button>
           ))}
@@ -284,7 +333,10 @@ function RoomConfigPanel({ room, editable }: { room: Room; editable: boolean }) 
             disabled={!editable}
             value={timeSec}
             onChange={(e) => setTimeSec(e.target.value)}
-            onBlur={() => Number(timeSec) * 1000 !== room.questionTimeMs && update({ questionTimeMs: Number(timeSec) * 1000 })}
+            onBlur={() =>
+              Number(timeSec) * 1000 !== room.questionTimeMs &&
+              update({ questionTimeMs: Number(timeSec) * 1000 })
+            }
             autoComplete="off"
           />
         </label>
@@ -314,8 +366,19 @@ function RoomConfigPanel({ room, editable }: { room: Room; editable: boolean }) 
           label="Xáo thứ tự câu hỏi"
           hint="Chỉ áp dụng cho tiến độ riêng."
         />
-        <Toggle disabled={!editable} checked={room.shuffleChoices} onChange={(v) => update({ shuffleChoices: v })} label="Xáo thứ tự lựa chọn" />
-        <Toggle disabled={!editable} checked={room.streakBonus} onChange={(v) => update({ streakBonus: v })} label="Thưởng chuỗi đúng" hint="+10 từ câu đúng thứ 2 liên tiếp, tối đa +50." />
+        <Toggle
+          disabled={!editable}
+          checked={room.shuffleChoices}
+          onChange={(v) => update({ shuffleChoices: v })}
+          label="Xáo thứ tự lựa chọn"
+        />
+        <Toggle
+          disabled={!editable}
+          checked={room.streakBonus}
+          onChange={(v) => update({ streakBonus: v })}
+          label="Thưởng chuỗi đúng"
+          hint="+10 từ câu đúng thứ 2 liên tiếp, tối đa +50."
+        />
       </div>
     </div>
   );
@@ -324,7 +387,11 @@ function RoomConfigPanel({ room, editable }: { room: Room; editable: boolean }) 
 function StartBar({ room, isHost }: { room: Room; isHost: boolean }) {
   const quizCount = useLive((s) => s.roomQuizCount);
   if (room.status !== 'WAITING') return null;
-  const reason = !room.quizSetId ? 'Chọn bộ đề để bắt đầu.' : quizCount === 0 ? 'Bộ đề chưa có câu hỏi.' : null;
+  const reason = !room.quizSetId
+    ? 'Chọn bộ đề để bắt đầu.'
+    : quizCount === 0
+      ? 'Bộ đề chưa có câu hỏi.'
+      : null;
   if (!isHost)
     return (
       <div className="start-bar">
@@ -335,7 +402,12 @@ function StartBar({ room, isHost }: { room: Room; isHost: boolean }) {
   return (
     <div className="start-bar">
       {reason && <span className="muted small">{reason}</span>}
-      <StartGameControl disabled={!!reason} hasOtherPlayer={room.members.some(m => m.userId !== room.hostUserId && m.status === 'JOINED')} />
+      <StartGameControl
+        disabled={!!reason}
+        hasOtherPlayer={room.members.some(
+          (m) => m.userId !== room.hostUserId && m.status === 'JOINED',
+        )}
+      />
     </div>
   );
 }

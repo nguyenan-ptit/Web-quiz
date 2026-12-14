@@ -43,7 +43,11 @@ function MockLobbyPage() {
 
   const needle = q.trim().toLowerCase();
   const rooms = (lobby ?? []).filter(
-    (r) => !needle || r.title.toLowerCase().includes(needle) || r.roomCode.toLowerCase().includes(needle) || r.quizTitle?.toLowerCase().includes(needle),
+    (r) =>
+      !needle ||
+      r.title.toLowerCase().includes(needle) ||
+      r.roomCode.toLowerCase().includes(needle) ||
+      r.quizTitle?.toLowerCase().includes(needle),
   );
 
   return (
@@ -64,7 +68,11 @@ function MockLobbyPage() {
       {room && (
         <div className="callout">
           <span>
-            Bạn đang ở phòng <strong className="mono" translate="no">{room.roomCode}</strong> · {room.title}
+            Bạn đang ở phòng{' '}
+            <strong className="mono" translate="no">
+              {room.roomCode}
+            </strong>{' '}
+            · {room.title}
           </span>
           <Link to={`/rooms/${room.roomCode}`} className="link-arrow">
             Quay lại phòng <Icon name="arrowRight" />
@@ -97,7 +105,11 @@ function MockLobbyPage() {
             <Spinner label="Đang tải danh sách phòng…" />
           ) : rooms.length === 0 ? (
             <Empty title={q ? 'Không có phòng nào khớp' : 'Chưa có phòng nào đang chờ'}>
-              {q ? 'Thử từ khóa khác.' : user.isGuest ? 'Nhập mã phòng bạn bè gửi cho bạn.' : 'Tạo phòng đầu tiên và mời bạn bè vào.'}
+              {q
+                ? 'Thử từ khóa khác.'
+                : user.isGuest
+                  ? 'Nhập mã phòng bạn bè gửi cho bạn.'
+                  : 'Tạo phòng đầu tiên và mời bạn bè vào.'}
             </Empty>
           ) : (
             <ul className="room-list">
@@ -123,11 +135,19 @@ function MockLobbyPage() {
                       </div>
                     </div>
                     <span className={`mode-tag mode-${r.mode}`}>{MODE_LABEL[r.mode]}</span>
-                    <span className="room-seats num" aria-label={`${r.memberCount} trên ${r.maxPlayers} người`}>
+                    <span
+                      className="room-seats num"
+                      aria-label={`${r.memberCount} trên ${r.maxPlayers} người`}
+                    >
                       {r.memberCount}
                       <span className="muted">/{r.maxPlayers}</span>
                     </span>
-                    <button className="btn btn-sm" disabled={full} onClick={() => join(r)} aria-label={full ? `Phòng ${r.roomCode} đã đầy` : `Vào phòng ${r.roomCode}`}>
+                    <button
+                      className="btn btn-sm"
+                      disabled={full}
+                      onClick={() => join(r)}
+                      aria-label={full ? `Phòng ${r.roomCode} đã đầy` : `Vào phòng ${r.roomCode}`}
+                    >
                       {full ? 'Đầy' : 'Vào'}
                     </button>
                   </li>
@@ -167,12 +187,19 @@ function MockLobbyPage() {
               <span className="field-label">
                 Mật khẩu <span className="muted">(nếu có)</span>
               </span>
-              <input type="password" name="room-password" value={codePw} onChange={(e) => setCodePw(e.target.value)} autoComplete="new-password" />
+              <input
+                type="password"
+                name="room-password"
+                value={codePw}
+                onChange={(e) => setCodePw(e.target.value)}
+                autoComplete="new-password"
+              />
             </label>
             <button className="btn btn-primary btn-block">Vào phòng</button>
             <p className="note">
-              Thử <code translate="no">QUIZ02</code>, <code translate="no">OSI777</code>; phòng riêng <code translate="no">NHOM04</code> (mật khẩu{' '}
-              <code translate="no">1234</code>), <code translate="no">JS2026</code> (mật khẩu <code translate="no">js</code>).
+              Thử <code translate="no">QUIZ02</code>, <code translate="no">OSI777</code>; phòng
+              riêng <code translate="no">NHOM04</code> (mật khẩu <code translate="no">1234</code>),{' '}
+              <code translate="no">JS2026</code> (mật khẩu <code translate="no">js</code>).
             </p>
           </form>
 
@@ -187,7 +214,8 @@ function MockLobbyPage() {
               <dd>Cả phòng cùng câu. Sau mỗi câu hiện đáp án, số người chọn và bảng xếp hạng.</dd>
               <dt>Tính điểm</dt>
               <dd>
-                Đúng được <strong>P × thời gian còn lại ÷ T</strong>, tối thiểu 1. Sai hoặc hết giờ được 0.
+                Đúng được <strong>P × thời gian còn lại ÷ T</strong>, tối thiểu 1. Sai hoặc hết giờ
+                được 0.
               </dd>
             </dl>
           </section>
@@ -216,14 +244,32 @@ function CreateRoomModal({ onClose }: { onClose: () => void }) {
       <form className="form" onSubmit={submit}>
         <label className="field">
           <span className="field-label">Tên phòng</span>
-          <input name="room-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} required autoComplete="off" />
+          <input
+            name="room-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={60}
+            required
+            autoComplete="off"
+          />
         </label>
-        <Toggle checked={isPrivate} onChange={setPrivate} label="Phòng riêng tư" hint="Không hiện ở sảnh, chỉ vào được bằng mã." />
+        <Toggle
+          checked={isPrivate}
+          onChange={setPrivate}
+          label="Phòng riêng tư"
+          hint="Không hiện ở sảnh, chỉ vào được bằng mã."
+        />
         <Toggle checked={usePw} onChange={setUsePw} label="Đặt mật khẩu" />
         {usePw && (
           <label className="field">
             <span className="field-label">Mật khẩu phòng</span>
-            <input name="new-room-password" value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="off" />
+            <input
+              name="new-room-password"
+              value={pw}
+              onChange={(e) => setPw(e.target.value)}
+              required
+              autoComplete="off"
+            />
           </label>
         )}
         <p className="note">Bộ đề, chế độ chơi và thời gian sẽ chọn trong phòng chờ.</p>
@@ -252,7 +298,15 @@ function PasswordModal({ room, onClose }: { room: LobbyRoom; onClose: () => void
       >
         <label className="field">
           <span className="field-label">Mật khẩu</span>
-          <input type="password" name="join-password" value={pw} onChange={(e) => setPw(e.target.value)} required autoComplete="new-password" autoFocus />
+          <input
+            type="password"
+            name="join-password"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+            required
+            autoComplete="new-password"
+            autoFocus
+          />
         </label>
         <div className="modal-actions">
           <button type="button" className="btn btn-quiet" onClick={onClose}>

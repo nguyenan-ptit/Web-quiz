@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { quizSetApi, validateQuestion, type QuestionInput } from '../lib/quiz-api';
+import { publicUrl } from '../lib/public-url';
 import { QTYPE_LABEL } from '../lib/format';
 import { notify } from '../store/live';
 import type { Question, QuestionType, QuizSet, Visibility } from '../types';
@@ -11,7 +12,11 @@ import { Icon } from '../components/icons';
 export default function QuizEditorPage() {
   const id = Number(useParams().id);
   const qc = useQueryClient();
-  const { data: set, error, isLoading } = useQuery({ queryKey: ['quiz-set', id], queryFn: () => quizSetApi.get(id) });
+  const {
+    data: set,
+    error,
+    isLoading,
+  } = useQuery({ queryKey: ['quiz-set', id], queryFn: () => quizSetApi.get(id) });
   const [editing, setEditing] = useState<Question | 'new' | null>(null);
   const [importing, setImporting] = useState(false);
   const [toDelete, setToDelete] = useState<Question | null>(null);
@@ -20,7 +25,11 @@ export default function QuizEditorPage() {
     qc.invalidateQueries({ queryKey: ['quiz-set', id] });
     qc.invalidateQueries({ queryKey: ['quiz-sets'] });
   };
-  const move = useMutation({ mutationFn: (a: { qid: number; dir: -1 | 1 }) => quizSetApi.moveQuestion(id, a.qid, a.dir), onSuccess: refresh, onError: (e) => notify((e as Error).message, 'error') });
+  const move = useMutation({
+    mutationFn: (a: { qid: number; dir: -1 | 1 }) => quizSetApi.moveQuestion(id, a.qid, a.dir),
+    onSuccess: refresh,
+    onError: (e) => notify((e as Error).message, 'error'),
+  });
   const del = useMutation({
     mutationFn: (qid: number) => quizSetApi.deleteQuestion(id, qid),
     onSuccess: () => {
@@ -82,7 +91,9 @@ export default function QuizEditorPage() {
               <div className="q-body">
                 <div className="q-meta">
                   <span>{QTYPE_LABEL[q.type]}</span>
-                  <span className="num">{q.timeLimitMs ? `${q.timeLimitMs / 1000} giây` : 'thời gian theo phòng'}</span>
+                  <span className="num">
+                    {q.timeLimitMs ? `${q.timeLimitMs / 1000} giây` : 'thời gian theo phòng'}
+                  </span>
                   <span className="num">{q.points} điểm</span>
                 </div>
                 <div className="q-text">{q.content}</div>
@@ -98,7 +109,12 @@ export default function QuizEditorPage() {
                 {q.explanation && <p className="q-explain">{q.explanation}</p>}
               </div>
               <div className="q-actions">
-                <button className="icon-btn" disabled={i === 0} onClick={() => move.mutate({ qid: q.id, dir: -1 })} aria-label={`Đưa câu ${i + 1} lên trên`}>
+                <button
+                  className="icon-btn"
+                  disabled={i === 0}
+                  onClick={() => move.mutate({ qid: q.id, dir: -1 })}
+                  aria-label={`Đưa câu ${i + 1} lên trên`}
+                >
                   <Icon name="arrowUp" />
                 </button>
                 <button
@@ -112,7 +128,13 @@ export default function QuizEditorPage() {
                 <button className="btn btn-sm" onClick={() => setEditing(q)}>
                   Sửa
                 </button>
-                <button className="btn btn-sm btn-danger-quiet" onClick={() => { del.reset(); setToDelete(q); }}>
+                <button
+                  className="btn btn-sm btn-danger-quiet"
+                  onClick={() => {
+                    del.reset();
+                    setToDelete(q);
+                  }}
+                >
                   Xóa
                 </button>
               </div>
@@ -121,7 +143,14 @@ export default function QuizEditorPage() {
         </ol>
       )}
 
-      {editing && <QuestionModal setId={id} question={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {editing && (
+        <QuestionModal
+          setId={id}
+          question={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={refresh}
+        />
+      )}
       {importing && <ImportModal setId={id} onClose={() => setImporting(false)} onDone={refresh} />}
       {toDelete && (
         <Modal
@@ -132,7 +161,11 @@ export default function QuizEditorPage() {
               <button className="btn btn-quiet" onClick={() => setToDelete(null)}>
                 Hủy
               </button>
-              <button className="btn btn-danger" disabled={del.isPending} onClick={() => del.mutate(toDelete.id)}>
+              <button
+                className="btn btn-danger"
+                disabled={del.isPending}
+                onClick={() => del.mutate(toDelete.id)}
+              >
                 {del.isPending ? 'Đang xóa…' : 'Xóa câu hỏi'}
               </button>
             </>
@@ -150,8 +183,11 @@ export default function QuizEditorPage() {
 /** Mã/liên kết bí mật: ai đăng nhập và có mã thì xem trước và sao chép được, kể cả khi bộ đề riêng tư. */
 function SharePanel({ set, onChanged }: { set: QuizSet; onChanged: () => void }) {
   const code = set.shareCode ?? null;
-  const url = code ? `${window.location.origin}/shared/${code}` : '';
-  const enable = useMutation({ mutationFn: () => quizSetApi.enableShare(set.id), onSuccess: onChanged });
+  const url = code ? publicUrl(`/shared/${code}`) : '';
+  const enable = useMutation({
+    mutationFn: () => quizSetApi.enableShare(set.id),
+    onSuccess: onChanged,
+  });
   const disable = useMutation({
     mutationFn: () => quizSetApi.disableShare(set.id),
     onSuccess: () => {
@@ -183,7 +219,12 @@ function SharePanel({ set, onChanged }: { set: QuizSet; onChanged: () => void })
       </div>
       {code ? (
         <div className="share-row">
-          <button type="button" className="code-stamp" onClick={() => copyText(code, 'mã bộ đề')} aria-label={`Sao chép mã bộ đề ${code}`}>
+          <button
+            type="button"
+            className="code-stamp"
+            onClick={() => copyText(code, 'mã bộ đề')}
+            aria-label={`Sao chép mã bộ đề ${code}`}
+          >
             <span className="code-stamp-label">Mã bộ đề</span>
             <span className="code-stamp-value mono">{code}</span>
             <Icon name="copy" />
@@ -191,7 +232,14 @@ function SharePanel({ set, onChanged }: { set: QuizSet; onChanged: () => void })
           <label className="sr-only" htmlFor="share-url">
             Liên kết chia sẻ
           </label>
-          <input id="share-url" className="mono" value={url} readOnly onFocus={(e) => e.currentTarget.select()} spellCheck={false} />
+          <input
+            id="share-url"
+            className="mono"
+            value={url}
+            readOnly
+            onFocus={(e) => e.currentTarget.select()}
+            spellCheck={false}
+          />
           <button type="button" className="btn btn-sm" onClick={() => copyText(url, 'liên kết')}>
             <Icon name="link" /> Sao chép liên kết
           </button>
@@ -216,7 +264,8 @@ function MetaForm({ set, onSaved }: { set: QuizSet; onSaved: () => void }) {
     setDescription(set.description);
     setVisibility(set.visibility);
   }, [set.title, set.description, set.visibility]);
-  const dirty = title !== set.title || description !== set.description || visibility !== set.visibility;
+  const dirty =
+    title !== set.title || description !== set.description || visibility !== set.visibility;
 
   // Cảnh báo khi rời trang mà chưa lưu
   useEffect(() => {
@@ -244,13 +293,33 @@ function MetaForm({ set, onSaved }: { set: QuizSet; onSaved: () => void }) {
       <label className="sr-only" htmlFor="set-title">
         Tên bộ đề
       </label>
-      <input id="set-title" name="set-title" className="title-input" value={title} onChange={(e) => setTitle(e.target.value)} required autoComplete="off" />
+      <input
+        id="set-title"
+        name="set-title"
+        className="title-input"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        required
+        autoComplete="off"
+      />
       <label className="sr-only" htmlFor="set-desc">
         Mô tả
       </label>
-      <textarea id="set-desc" name="set-description" className="desc-input" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Thêm mô tả ngắn…" rows={2} />
+      <textarea
+        id="set-desc"
+        name="set-description"
+        className="desc-input"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        placeholder="Thêm mô tả ngắn…"
+        rows={2}
+      />
       <div className="meta-bar">
-        <Toggle checked={visibility === 'PUBLIC'} onChange={(v) => setVisibility(v ? 'PUBLIC' : 'PRIVATE')} label="Công khai trong thư viện" />
+        <Toggle
+          checked={visibility === 'PUBLIC'}
+          onChange={(v) => setVisibility(v ? 'PUBLIC' : 'PRIVATE')}
+          label="Công khai trong thư viện"
+        />
         <div className="row gap-8">
           {dirty && <span className="muted small">Có thay đổi chưa lưu</span>}
           <Link to={`/quiz-sets/${set.id}/stats`} className="btn btn-sm btn-quiet">
@@ -279,7 +348,17 @@ const blankChoices = (type: QuestionType) =>
         { content: '', isCorrect: false },
       ];
 
-function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; question: Question | null; onClose: () => void; onSaved: () => void }) {
+function QuestionModal({
+  setId,
+  question,
+  onClose,
+  onSaved,
+}: {
+  setId: number;
+  question: Question | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [form, setForm] = useState<QuestionInput>(() =>
     question
       ? {
@@ -291,11 +370,22 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
           explanation: question.explanation,
           choices: question.choices.map((c) => ({ content: c.content, isCorrect: c.isCorrect })),
         }
-      : { type: 'SINGLE', content: '', imageUrl: null, timeLimitMs: null, points: 100, explanation: '', choices: blankChoices('SINGLE') },
+      : {
+          type: 'SINGLE',
+          content: '',
+          imageUrl: null,
+          timeLimitMs: null,
+          points: 100,
+          explanation: '',
+          choices: blankChoices('SINGLE'),
+        },
   );
   const [touched, setTouched] = useState(false);
   const save = useMutation({
-    mutationFn: () => (question ? quizSetApi.updateQuestion(setId, question.id, form) : quizSetApi.addQuestion(setId, form)),
+    mutationFn: () =>
+      question
+        ? quizSetApi.updateQuestion(setId, question.id, form)
+        : quizSetApi.addQuestion(setId, form),
     onSuccess: () => {
       onSaved();
       notify(question ? 'Đã cập nhật câu hỏi' : 'Đã thêm câu hỏi', 'success');
@@ -336,7 +426,14 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
           <legend className="field-label">Loại câu</legend>
           <div className="segmented" role="radiogroup" aria-label="Loại câu">
             {(['SINGLE', 'MULTIPLE', 'TRUE_FALSE'] as const).map((t) => (
-              <button key={t} type="button" role="radio" aria-checked={form.type === t} className={form.type === t ? 'active' : ''} onClick={() => setType(t)}>
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={form.type === t}
+                className={form.type === t ? 'active' : ''}
+                onClick={() => setType(t)}
+              >
                 {QTYPE_LABEL[t]}
               </button>
             ))}
@@ -344,7 +441,13 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
         </fieldset>
         <label className="field">
           <span className="field-label">Nội dung câu hỏi</span>
-          <textarea name="q-content" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={2} autoFocus />
+          <textarea
+            name="q-content"
+            value={form.content}
+            onChange={(e) => setForm({ ...form, content: e.target.value })}
+            rows={2}
+            autoFocus
+          />
         </label>
 
         <fieldset className="field">
@@ -377,7 +480,9 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
                     type="button"
                     className="icon-btn"
                     disabled={form.choices.length <= 2}
-                    onClick={() => setForm({ ...form, choices: form.choices.filter((_, j) => j !== i) })}
+                    onClick={() =>
+                      setForm({ ...form, choices: form.choices.filter((_, j) => j !== i) })
+                    }
                     aria-label={`Xóa lựa chọn ${i + 1}`}
                   >
                     <Icon name="close" />
@@ -386,7 +491,16 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
               </div>
             ))}
             {form.type !== 'TRUE_FALSE' && form.choices.length < 6 && (
-              <button type="button" className="btn btn-sm btn-quiet ce-add" onClick={() => setForm({ ...form, choices: [...form.choices, { content: '', isCorrect: false }] })}>
+              <button
+                type="button"
+                className="btn btn-sm btn-quiet ce-add"
+                onClick={() =>
+                  setForm({
+                    ...form,
+                    choices: [...form.choices, { content: '', isCorrect: false }],
+                  })
+                }
+              >
                 <Icon name="plus" /> Thêm lựa chọn
               </button>
             )}
@@ -396,7 +510,11 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
         <div className="grid-2">
           <div className="field">
             <span className="field-label">Thời gian</span>
-            <Toggle checked={form.timeLimitMs == null} onChange={(v) => setForm({ ...form, timeLimitMs: v ? null : 30000 })} label="Dùng thời gian của phòng" />
+            <Toggle
+              checked={form.timeLimitMs == null}
+              onChange={(v) => setForm({ ...form, timeLimitMs: v ? null : 30000 })}
+              label="Dùng thời gian của phòng"
+            />
             {form.timeLimitMs != null && (
               <label className="inline-field">
                 <input
@@ -415,12 +533,25 @@ function QuestionModal({ setId, question, onClose, onSaved }: { setId: number; q
           </div>
           <label className="field">
             <span className="field-label">Điểm tối đa</span>
-            <input type="number" inputMode="numeric" name="q-points" min={10} max={1000} value={form.points} onChange={(e) => setForm({ ...form, points: Number(e.target.value) })} />
+            <input
+              type="number"
+              inputMode="numeric"
+              name="q-points"
+              min={10}
+              max={1000}
+              value={form.points}
+              onChange={(e) => setForm({ ...form, points: Number(e.target.value) })}
+            />
           </label>
         </div>
         <label className="field">
           <span className="field-label">Lời giải thích</span>
-          <textarea name="q-explanation" value={form.explanation ?? ''} onChange={(e) => setForm({ ...form, explanation: e.target.value })} rows={2} />
+          <textarea
+            name="q-explanation"
+            value={form.explanation ?? ''}
+            onChange={(e) => setForm({ ...form, explanation: e.target.value })}
+            rows={2}
+          />
           <span className="field-hint">Hiện cho người chơi sau khi câu được chốt.</span>
         </label>
 
@@ -448,7 +579,15 @@ SINGLE,Giao thức nào dùng cổng 53?,HTTP,DNS,SSH,FTP,2,20,100,DNS dùng c�
 MULTIPLE,Giao thức nào hướng kết nối?,TCP,UDP,SCTP,ICMP,1|3,30,100,
 TRUE_FALSE,Ping dùng giao thức ICMP,Đúng,Sai,1,15,100,`;
 
-function ImportModal({ setId, onClose, onDone }: { setId: number; onClose: () => void; onDone: () => void }) {
+function ImportModal({
+  setId,
+  onClose,
+  onDone,
+}: {
+  setId: number;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [csv, setCsv] = useState(CSV_SAMPLE);
   const imp = useMutation({
     mutationFn: () => quizSetApi.importCsv(setId, csv),
@@ -466,21 +605,41 @@ function ImportModal({ setId, onClose, onDone }: { setId: number; onClose: () =>
     <Modal title="Nhập câu hỏi từ CSV" onClose={onClose} wide>
       <div className="form">
         <p className="note">
-          Mỗi dòng một câu: <code translate="no">type,content,lựa chọn…,correct,timeSec,points,explanation</code>. Cột <code translate="no">correct</code> là số thứ
-          tự đáp án đúng; nhiều đáp án ngăn bằng <code translate="no">|</code>. Nội dung có dấu phẩy phải đặt trong ngoặc kép.
+          Mỗi dòng một câu:{' '}
+          <code translate="no">type,content,lựa chọn…,correct,timeSec,points,explanation</code>. Cột{' '}
+          <code translate="no">correct</code> là số thứ tự đáp án đúng; nhiều đáp án ngăn bằng{' '}
+          <code translate="no">|</code>. Nội dung có dấu phẩy phải đặt trong ngoặc kép.
         </p>
         <label className="field">
           <span className="field-label">Chọn file</span>
-          <input type="file" name="csv-file" accept=".csv,text/csv" disabled={imp.isPending} onChange={onFile} />
+          <input
+            type="file"
+            name="csv-file"
+            accept=".csv,text/csv"
+            disabled={imp.isPending}
+            onChange={onFile}
+          />
         </label>
         <label className="field">
           <span className="field-label">Hoặc dán nội dung</span>
-          <textarea name="csv" className="mono" rows={8} value={csv} disabled={imp.isPending} onChange={(e) => setCsv(e.target.value)} spellCheck={false} />
+          <textarea
+            name="csv"
+            className="mono"
+            rows={8}
+            value={csv}
+            disabled={imp.isPending}
+            onChange={(e) => setCsv(e.target.value)}
+            spellCheck={false}
+          />
         </label>
         {imp.data && (
-          <div className={`alert ${imp.data.errors.length ? 'alert-warn' : 'alert-good'}`} role="status">
+          <div
+            className={`alert ${imp.data.errors.length ? 'alert-warn' : 'alert-good'}`}
+            role="status"
+          >
             Đã thêm {imp.data.added} câu.
-            {imp.data.errors.length > 0 && ' Ô nhập giữ lại các dòng cần sửa. Số dòng bên dưới tính theo lần gửi vừa rồi.'}
+            {imp.data.errors.length > 0 &&
+              ' Ô nhập giữ lại các dòng cần sửa. Số dòng bên dưới tính theo lần gửi vừa rồi.'}
             {imp.data.errors.length > 0 && (
               <ul>
                 {imp.data.errors.map((e) => (
@@ -495,7 +654,11 @@ function ImportModal({ setId, onClose, onDone }: { setId: number; onClose: () =>
           <button className="btn btn-quiet" onClick={onClose}>
             Đóng
           </button>
-          <button className="btn btn-primary" disabled={imp.isPending || !csv.trim()} onClick={() => imp.mutate()}>
+          <button
+            className="btn btn-primary"
+            disabled={imp.isPending || !csv.trim()}
+            onClick={() => imp.mutate()}
+          >
             {imp.isPending ? 'Đang nhập…' : 'Nhập câu hỏi'}
           </button>
         </div>

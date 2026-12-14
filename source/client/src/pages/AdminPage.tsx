@@ -12,7 +12,11 @@ export default function AdminPage() {
   const [tab, setTab] = useUrlState('tab', 'users', TABS);
   return (
     <div className="page">
-      <PageHeader kicker="Quản trị" title="Kiểm duyệt" sub="Khóa tài khoản và gỡ bộ đề công khai vi phạm. Quản trị viên không điều khiển phòng của người khác." />
+      <PageHeader
+        kicker="Quản trị"
+        title="Kiểm duyệt"
+        sub="Khóa tài khoản và gỡ bộ đề công khai vi phạm. Quản trị viên không điều khiển phòng của người khác."
+      />
       <Tabs
         label="Mục quản trị"
         value={tab}
@@ -30,9 +34,13 @@ export default function AdminPage() {
 function Users() {
   const qc = useQueryClient();
   const [target, setTarget] = useState<User | null>(null);
-  const { data, error, isLoading } = useQuery({ queryKey: ['admin', 'users'], queryFn: adminApi.users });
+  const { data, error, isLoading } = useQuery({
+    queryKey: ['admin', 'users'],
+    queryFn: adminApi.users,
+  });
   const toggle = useMutation({
-    mutationFn: (u: User) => adminApi.setUserStatus(u.id, u.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED'),
+    mutationFn: (u: User) =>
+      adminApi.setUserStatus(u.id, u.status === 'LOCKED' ? 'ACTIVE' : 'LOCKED'),
     onSuccess: (u) => {
       qc.invalidateQueries({ queryKey: ['admin', 'users'] });
       notify(`${u.displayName}: ${u.status === 'LOCKED' ? 'đã khóa' : 'đã mở khóa'}`, 'success');
@@ -44,7 +52,12 @@ function Users() {
   return (
     <>
       <ErrorBox error={error} />
-      <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng quản lý dữ liệu">
+      <div
+        className="panel panel-flush table-wrap"
+        tabIndex={0}
+        role="region"
+        aria-label="Bảng quản lý dữ liệu"
+      >
         <table className="table">
           <thead>
             <tr>
@@ -76,11 +89,16 @@ function Users() {
                 <td>{u.role === 'ADMIN' ? 'Quản trị' : 'Người dùng'}</td>
                 <td className="num nowrap">{fmtDateTime(u.createdAt)}</td>
                 <td>
-                  <span className={`status-dot ${u.status === 'ACTIVE' ? 'good' : 'bad'}`}>{u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}</span>
+                  <span className={`status-dot ${u.status === 'ACTIVE' ? 'good' : 'bad'}`}>
+                    {u.status === 'ACTIVE' ? 'Hoạt động' : 'Đã khóa'}
+                  </span>
                 </td>
                 <td className="cell-action">
                   {u.role !== 'ADMIN' && (
-                    <button className={`btn btn-sm ${u.status === 'ACTIVE' ? 'btn-danger-quiet' : 'btn-quiet'}`} onClick={() => setTarget(u)}>
+                    <button
+                      className={`btn btn-sm ${u.status === 'ACTIVE' ? 'btn-danger-quiet' : 'btn-quiet'}`}
+                      onClick={() => setTarget(u)}
+                    >
                       {u.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}
                     </button>
                   )}
@@ -92,20 +110,32 @@ function Users() {
       </div>
       {target && (
         <Modal
-          title={target.status === 'ACTIVE' ? `Khóa tài khoản ${target.displayName}?` : `Mở khóa ${target.displayName}?`}
+          title={
+            target.status === 'ACTIVE'
+              ? `Khóa tài khoản ${target.displayName}?`
+              : `Mở khóa ${target.displayName}?`
+          }
           onClose={() => setTarget(null)}
           footer={
             <>
               <button className="btn btn-quiet" onClick={() => setTarget(null)}>
                 Hủy
               </button>
-              <button className={`btn ${target.status === 'ACTIVE' ? 'btn-danger' : 'btn-primary'}`} disabled={toggle.isPending} onClick={() => toggle.mutate(target)}>
+              <button
+                className={`btn ${target.status === 'ACTIVE' ? 'btn-danger' : 'btn-primary'}`}
+                disabled={toggle.isPending}
+                onClick={() => toggle.mutate(target)}
+              >
                 {target.status === 'ACTIVE' ? 'Khóa tài khoản' : 'Mở khóa'}
               </button>
             </>
           }
         >
-          <p>{target.status === 'ACTIVE' ? 'Người này sẽ không đăng nhập được cho tới khi được mở khóa.' : 'Người này sẽ đăng nhập lại được ngay.'}</p>
+          <p>
+            {target.status === 'ACTIVE'
+              ? 'Người này sẽ không đăng nhập được cho tới khi được mở khóa.'
+              : 'Người này sẽ đăng nhập lại được ngay.'}
+          </p>
         </Modal>
       )}
     </>
@@ -115,7 +145,10 @@ function Users() {
 function Sets() {
   const qc = useQueryClient();
   const [target, setTarget] = useState<QuizSetSummary | null>(null);
-  const { data, error, isLoading } = useQuery({ queryKey: ['admin', 'sets'], queryFn: adminApi.publicSets });
+  const { data, error, isLoading } = useQuery({
+    queryKey: ['admin', 'sets'],
+    queryFn: adminApi.publicSets,
+  });
   const remove = useMutation({
     mutationFn: adminApi.removeQuizSet,
     onSuccess: () => {
@@ -129,7 +162,12 @@ function Sets() {
   return (
     <>
       <ErrorBox error={error} />
-      <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng quản lý dữ liệu">
+      <div
+        className="panel panel-flush table-wrap"
+        tabIndex={0}
+        role="region"
+        aria-label="Bảng quản lý dữ liệu"
+      >
         <table className="table">
           <thead>
             <tr>
@@ -177,13 +215,20 @@ function Sets() {
               <button className="btn btn-quiet" onClick={() => setTarget(null)}>
                 Hủy
               </button>
-              <button className="btn btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(target.id)}>
+              <button
+                className="btn btn-danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(target.id)}
+              >
                 {remove.isPending ? 'Đang gỡ…' : 'Gỡ bộ đề'}
               </button>
             </>
           }
         >
-          <p>Bộ đề của {target.ownerName} sẽ bị xóa mềm và không còn chọn được trong phòng. Lịch sử trận cũ vẫn giữ nguyên.</p>
+          <p>
+            Bộ đề của {target.ownerName} sẽ bị xóa mềm và không còn chọn được trong phòng. Lịch sử
+            trận cũ vẫn giữ nguyên.
+          </p>
         </Modal>
       )}
     </>

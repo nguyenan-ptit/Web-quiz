@@ -20,7 +20,10 @@ export type ClientMessage =
   | { type: 'PING'; payload?: undefined }
   | { type: 'LOBBY_SUBSCRIBE'; payload?: undefined }
   | { type: 'LOBBY_UNSUBSCRIBE'; payload?: undefined }
-  | { type: 'CREATE_ROOM'; payload: { title: string; visibility: Visibility; password: string | null } }
+  | {
+      type: 'CREATE_ROOM';
+      payload: { title: string; visibility: Visibility; password: string | null };
+    }
   | { type: 'JOIN_ROOM'; payload: { roomCode: string; password?: string } }
   | { type: 'LEAVE_ROOM'; payload?: undefined }
   | { type: 'LEAVE_GAME' | 'END_GAME'; payload: { gameId: string; targetUserId?: number } }
@@ -81,20 +84,45 @@ export type ServerMessage =
   | { type: 'MEMBER_KICKED'; payload: { roomCode: string; reason: string } }
   | { type: 'CHAT_MESSAGE'; payload: { roomId?: string; message: ChatMessage } }
   | { type: 'CHAT_HISTORY'; payload: { roomId: string; messages: ChatMessage[] } }
-  | { type: 'GAME_STARTED'; payload: { gameId: string; mode: RoomMode; questionCount: number; startsAt: number; quizTitle: string; hostUserId?: number; hostPlays?: boolean } }
+  | {
+      type: 'GAME_STARTED';
+      payload: {
+        gameId: string;
+        mode: RoomMode;
+        questionCount: number;
+        startsAt: number;
+        quizTitle: string;
+        hostUserId?: number;
+        hostPlays?: boolean;
+      };
+    }
   | { type: 'QUESTION_STARTED'; payload: { question: QuestionView } }
   | {
       type: 'ANSWER_RECORDED';
-      payload: { roundId: string; result: 'CORRECT' | 'WRONG'; score: number; bonus: number; totalScore: number; streak: number };
+      payload: {
+        roundId: string;
+        result: 'CORRECT' | 'WRONG';
+        score: number;
+        bonus: number;
+        totalScore: number;
+        streak: number;
+      };
     }
   | { type: 'QUESTION_TIMED_OUT'; payload: { roundId: string; score: 0; totalScore: number } }
   | { type: 'QUESTION_RESULT'; payload: QuestionResultPayload }
   | { type: 'LEADERBOARD_UPDATED'; payload: { entries: LeaderboardEntry[] } }
   | {
       type: 'PLAYER_CONNECTION_CHANGED';
-      payload: { userId: number; displayName: string; status: 'DISCONNECTED' | 'RECONNECTED' | 'LEFT' };
+      payload: {
+        userId: number;
+        displayName: string;
+        status: 'DISCONNECTED' | 'RECONNECTED' | 'LEFT';
+      };
     }
-  | { type: 'PLAYER_FINISHED'; payload: { totalScore: number; correctCount: number; questionCount: number } }
+  | {
+      type: 'PLAYER_FINISHED';
+      payload: { totalScore: number; correctCount: number; questionCount: number };
+    }
   | {
       type: 'GAME_STATE';
       payload: {

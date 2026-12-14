@@ -2,42 +2,71 @@ package vn.quiz;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static vn.quiz.Fixtures.*;
+
 import java.sql.Timestamp;
 import java.util.*;
 import org.junit.jupiter.api.*;
 
 @DisplayName("Người 1 - Đăng nhập và phiên")
 class AuthServiceTest {
+
   static final String TOKEN = "t".repeat(43);
   final FakeDb db = new FakeDb();
   final AuthService auth = new AuthService(db, FakeDb.tx(), CLOCK);
 
   void session(long id, String name, boolean guest) {
-    db.on("FROM user_sessions", List.of(FakeDb.row("id", "s", "user_id", id, "display_name", name,
-        "is_guest", guest, "role", "USER", "expires_at", Timestamp.from(NOW.plusSeconds(60)))));
+    db.on(
+      "FROM user_sessions",
+      List.of(
+        FakeDb.row(
+          "id",
+          "s",
+          "user_id",
+          id,
+          "display_name",
+          name,
+          "is_guest",
+          guest,
+          "role",
+          "USER",
+          "expires_at",
+          Timestamp.from(NOW.plusSeconds(60))
+        )
+      )
+    );
   }
-  @Test void tokenHopLe() {
+
+  @Test
+  void tokenHopLe() {
     session(7, "An", false);
     assertEquals(7, auth.fromHeader("Bearer " + TOKEN).userId());
   }
-  @Test void thieuHoacSaiTokenBiTuChoi() {
+
+  @Test
+  void thieuHoacSaiTokenBiTuChoi() {
     fails("UNAUTHENTICATED", () -> auth.fromHeader(null));
     fails("UNAUTHENTICATED", () -> auth.fromHeader("Basic " + TOKEN));
     fails("UNAUTHENTICATED", () -> auth.authenticate("ngan"));
     fails("UNAUTHENTICATED", () -> auth.authenticate("x".repeat(129)));
   }
-  @Test void phienHetHanBiTuChoi() {
+
+  @Test
+  void phienHetHanBiTuChoi() {
     db.on("FROM user_sessions", List.of());
     fails("UNAUTHENTICATED", () -> auth.authenticate(TOKEN));
   }
-  @Test void traCuuBangHashKhongBangTokenTho() {
+
+  @Test
+  void traCuuBangHashKhongBangTokenTho() {
     db.answer("FROM user_sessions", args -> {
       assertArrayEquals(AuthService.hash(TOKEN), (byte[]) args[0]);
       return List.of();
     });
     fails("UNAUTHENTICATED", () -> auth.authenticate(TOKEN));
   }
-  @Test void khachDuocCapPhienVaChiLuuHash() {
+
+  @Test
+  void khachDuocCapPhienVaChiLuuHash() {
     session(9, "Khách", true);
     db.on("LAST_INSERT_ID", 9L);
     var login = auth.guest("  Khách ");
@@ -47,24 +76,38 @@ class AuthServiceTest {
     assertFalse(args.contains(login.token()));
     assertArrayEquals(AuthService.hash(login.token()), (byte[]) args.get(2));
   }
-  @Test void dangNhapDungMatKhau() {
+
+  @Test
+  void dangNhapDungMatKhau() {
     session(4, "Huy", false);
-    db.on("FROM users WHERE username", List.of(FakeDb.row("id", 4L, "password_hash", auth.bcrypt.encode("dung"))));
+    db.on(
+      "FROM users WHERE username",
+      List.of(FakeDb.row("id", 4L, "password_hash", auth.bcrypt.encode("dung")))
+    );
     assertEquals(4, auth.login("huy", "dung").user().userId());
   }
-  @Test void saiMatKhauVaSaiTenBaoLoiGiongNhau() {
-    db.on("FROM users WHERE username", List.of(FakeDb.row("id", 4L, "password_hash", auth.bcrypt.encode("dung"))));
+
+  @Test
+  void saiMatKhauVaSaiTenBaoLoiGiongNhau() {
+    db.on(
+      "FROM users WHERE username",
+      List.of(FakeDb.row("id", 4L, "password_hash", auth.bcrypt.encode("dung")))
+    );
     String a = fails("UNAUTHENTICATED", () -> auth.login("huy", "sai")).getMessage();
     db.on("FROM users WHERE username", List.of());
     assertEquals(a, fails("UNAUTHENTICATED", () -> auth.login("khongco", "sai")).getMessage());
     assertFalse(db.wrote("user_sessions"));
   }
-  @Test void thongTinThieuHoacQuaDai() {
+
+  @Test
+  void thongTinThieuHoacQuaDai() {
     fails("BAD_REQUEST", () -> auth.login(null, "x"));
     fails("BAD_REQUEST", () -> auth.login("huy", null));
     fails("BAD_REQUEST", () -> auth.login("huy", "á".repeat(37)));
   }
-  @Test void dangKyThanhCongVaTuDangNhap() {
+
+  @Test
+  void dangKyThanhCongVaTuDangNhap() {
     session(12, "Minh Anh", false);
     db.on("WHERE username=? OR email=?", List.of());
     db.on("LAST_INSERT_ID", 12L);
@@ -76,14 +119,26 @@ class AuthServiceTest {
     assertEquals("Minh Anh", args.get(3));
     assertTrue(db.wrote("INSERT INTO user_sessions"));
   }
-  @Test void dangKyTrungTenHoacEmail() {
+
+  @Test
+  void dangKyTrungTenHoacEmail() {
     db.on("WHERE username=? OR email=?", List.of(FakeDb.row("username", "huy", "email", "x@y.z")));
-    assertTrue(fails("CONFLICT", () -> auth.register("HUY", "a@b.c", "Huy", "matkhau123")).getMessage().contains("Tên đăng nhập"));
+    assertTrue(
+      fails("CONFLICT", () -> auth.register("HUY", "a@b.c", "Huy", "matkhau123"))
+        .getMessage()
+        .contains("Tên đăng nhập")
+    );
     db.on("WHERE username=? OR email=?", List.of(FakeDb.row("username", "khac", "email", "a@b.c")));
-    assertTrue(fails("CONFLICT", () -> auth.register("huy", "A@b.c", "Huy", "matkhau123")).getMessage().contains("Email"));
+    assertTrue(
+      fails("CONFLICT", () -> auth.register("huy", "A@b.c", "Huy", "matkhau123"))
+        .getMessage()
+        .contains("Email")
+    );
     assertFalse(db.wrote("INSERT"));
   }
-  @Test void dangKyDuLieuSai() {
+
+  @Test
+  void dangKyDuLieuSai() {
     fails("BAD_REQUEST", () -> auth.register("ab", "a@b.c", "Huy", "matkhau123"));
     fails("BAD_REQUEST", () -> auth.register("huy vu", "a@b.c", "Huy", "matkhau123"));
     fails("BAD_REQUEST", () -> auth.register("huy", "khongphaiemail", "Huy", "matkhau123"));
@@ -92,7 +147,9 @@ class AuthServiceTest {
     fails("BAD_REQUEST", () -> auth.register("huy", "a@b.c", "Huy", "á".repeat(37)));
     assertTrue(db.writes.isEmpty());
   }
-  @Test void dangXuatThuHoiPhien() {
+
+  @Test
+  void dangXuatThuHoiPhien() {
     auth.logout(user(3));
     var w = db.writes("UPDATE user_sessions SET revoked_at").get(0);
     assertEquals("session-3", w.args().get(1));

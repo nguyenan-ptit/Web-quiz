@@ -11,15 +11,26 @@ type Mode = 'login' | 'register' | 'guest';
 /** Chỉ tự focus trên thiết bị có chuột (tránh bật bàn phím trên điện thoại). */
 const finePointer = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches;
 
-const FEATURES = mockEnabled ? [
-  ['Hai chế độ chơi', 'Tiến độ riêng cho từng người, hoặc đồng bộ cả phòng cùng một câu.'],
-  ['Không sợ rớt mạng', 'Nếu mất kết nối, bạn có thể quay lại khi trận còn diễn ra. Thời gian mỗi câu vẫn tiếp tục chạy.'],
-  ['Tự soạn bộ đề', 'Một đáp án, nhiều đáp án, đúng/sai; thời gian và điểm riêng cho từng câu.'],
-] : [
-  ['Tham gia bằng tên', 'Chọn tên hiển thị và nhập mã 6 ký tự để vào phòng của bạn bè.'],
-  ['Phòng chờ trực tiếp', 'Danh sách người chơi và trạng thái kết nối cập nhật ngay khi có thay đổi.'],
-  ['Cùng quản lý phòng', 'Chia sẻ mã, chuyển quyền chủ phòng và quản lý người tham gia.'],
-];
+const FEATURES = mockEnabled
+  ? [
+      ['Hai chế độ chơi', 'Tiến độ riêng cho từng người, hoặc đồng bộ cả phòng cùng một câu.'],
+      [
+        'Không sợ rớt mạng',
+        'Nếu mất kết nối, bạn có thể quay lại khi trận còn diễn ra. Thời gian mỗi câu vẫn tiếp tục chạy.',
+      ],
+      [
+        'Tự soạn bộ đề',
+        'Một đáp án, nhiều đáp án, đúng/sai; thời gian và điểm riêng cho từng câu.',
+      ],
+    ]
+  : [
+      ['Tham gia bằng tên', 'Chọn tên hiển thị và nhập mã 6 ký tự để vào phòng của bạn bè.'],
+      [
+        'Phòng chờ trực tiếp',
+        'Danh sách người chơi và trạng thái kết nối cập nhật ngay khi có thay đổi.',
+      ],
+      ['Cùng quản lý phòng', 'Chia sẻ mã, chuyển quyền chủ phòng và quản lý người tham gia.'],
+    ];
 
 export default function LoginPage() {
   const [mode, setMode] = useState<Mode>('guest');
@@ -31,7 +42,8 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/lobby';
 
-  const up = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
+  const up = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) =>
+    setForm({ ...form, [k]: e.target.value });
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -62,7 +74,8 @@ export default function LoginPage() {
     }
   };
 
-  const submitLabel = mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : 'Vào chơi';
+  const submitLabel =
+    mode === 'login' ? 'Đăng nhập' : mode === 'register' ? 'Tạo tài khoản' : 'Vào chơi';
 
   return (
     <div className="auth-page">
@@ -76,7 +89,9 @@ export default function LoginPage() {
           <em>{mockEnabled ? 'chấm điểm theo từng giây.' : 'kết nối những người bạn.'}</em>
         </h1>
         <p className="auth-lede">
-          {mockEnabled ? 'Tạo phòng, gửi mã cho bạn bè, cùng trả lời và xem bảng xếp hạng thay đổi ngay khi có người bấm chọn.' : 'Nhập tên, tạo phòng hoặc tham gia bằng mã. Mọi người cùng có mặt trong một phòng chờ trực tiếp.'}
+          {mockEnabled
+            ? 'Tạo phòng, gửi mã cho bạn bè, cùng trả lời và xem bảng xếp hạng thay đổi ngay khi có người bấm chọn.'
+            : 'Nhập tên, tạo phòng hoặc tham gia bằng mã. Mọi người cùng có mặt trong một phòng chờ trực tiếp.'}
         </p>
         <ol className="feature-list">
           {FEATURES.map(([t, d], i) => (
@@ -115,7 +130,11 @@ export default function LoginPage() {
                 maxLength={50}
                 minLength={mode === 'register' ? 3 : undefined}
                 pattern={mode === 'register' ? '[A-Za-z0-9_]{3,50}' : undefined}
-                title={mode === 'register' ? '3–50 ký tự: chữ không dấu, số và dấu gạch dưới.' : undefined}
+                title={
+                  mode === 'register'
+                    ? '3–50 ký tự: chữ không dấu, số và dấu gạch dưới.'
+                    : undefined
+                }
                 name="username"
                 value={form.username}
                 onChange={up('username')}
@@ -130,7 +149,17 @@ export default function LoginPage() {
           {mode === 'register' && (
             <label className="field">
               <span className="field-label">Email</span>
-              <input maxLength={254} name="email" type="email" inputMode="email" value={form.email} onChange={up('email')} autoComplete="email" spellCheck={false} required />
+              <input
+                maxLength={254}
+                name="email"
+                type="email"
+                inputMode="email"
+                value={form.email}
+                onChange={up('email')}
+                autoComplete="email"
+                spellCheck={false}
+                required
+              />
             </label>
           )}
           {mode !== 'login' && (
@@ -167,14 +196,25 @@ export default function LoginPage() {
           {mode === 'register' && (
             <label className="field">
               <span className="field-label">Nhập lại mật khẩu</span>
-              <input name="confirmPassword" type="password" autoComplete="new-password"
-                value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                minLength={8} maxLength={72} required />
-              <span className="field-hint">Tạo tài khoản thành công sẽ tự đăng nhập để bạn có thể tạo phòng.</span>
+              <input
+                name="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                minLength={8}
+                maxLength={72}
+                required
+              />
+              <span className="field-hint">
+                Tạo tài khoản thành công sẽ tự đăng nhập để bạn có thể tạo phòng.
+              </span>
             </label>
           )}
           {mode === 'guest' && (
-            <p className="note">Khách có thể vào phòng bằng mã. Đăng nhập tài khoản để tạo và làm chủ phòng.</p>
+            <p className="note">
+              Khách có thể vào phòng bằng mã. Đăng nhập tài khoản để tạo và làm chủ phòng.
+            </p>
           )}
           <ErrorBox error={error} />
           <button className="btn btn-primary btn-block btn-lg" disabled={busy}>
@@ -193,11 +233,17 @@ export default function LoginPage() {
             <ul className="demo-list">
               {DEMO_ACCOUNTS.map((a) => (
                 <li key={a.username}>
-                  <button type="button" className="demo-item" onClick={() => setForm({ ...form, username: a.username, password: a.password })}>
+                  <button
+                    type="button"
+                    className="demo-item"
+                    onClick={() => setForm({ ...form, username: a.username, password: a.password })}
+                  >
                     <span className="mono" translate="no">
                       {a.username}
                     </span>
-                    <span className="muted small">{a.role === 'ADMIN' ? 'quản trị' : a.note || 'người dùng'}</span>
+                    <span className="muted small">
+                      {a.role === 'ADMIN' ? 'quản trị' : a.note || 'người dùng'}
+                    </span>
                   </button>
                 </li>
               ))}

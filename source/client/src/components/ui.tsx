@@ -13,7 +13,11 @@ export function useNow(intervalMs = 250) {
 }
 
 /** Trạng thái giao diện lưu trên URL (?tab=...), để deep-link và nút Back hoạt động. */
-export function useUrlState<T extends string>(key: string, fallback: T, allowed: readonly T[]): [T, (v: T) => void] {
+export function useUrlState<T extends string>(
+  key: string,
+  fallback: T,
+  allowed: readonly T[],
+): [T, (v: T) => void] {
   const [params, setParams] = useSearchParams();
   const raw = params.get(key) as T | null;
   const value = raw && allowed.includes(raw) ? raw : fallback;
@@ -31,13 +35,27 @@ export function useUrlState<T extends string>(key: string, fallback: T, allowed:
 }
 
 // Bảng màu đủ đậm để chữ trắng luôn đủ tương phản
-const AVATAR_COLORS = ['#2563eb', '#0f766e', '#c2410c', '#7c3aed', '#be185d', '#15803d', '#0369a1', '#475569'];
+const AVATAR_COLORS = [
+  '#2563eb',
+  '#0f766e',
+  '#c2410c',
+  '#7c3aed',
+  '#be185d',
+  '#15803d',
+  '#0369a1',
+  '#475569',
+];
 
 export function Avatar({ name, id, size = 32 }: { name: string; id: number; size?: number }) {
   return (
     <span
       className="avatar"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.36), background: AVATAR_COLORS[Math.abs(id) % AVATAR_COLORS.length] }}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.36),
+        background: AVATAR_COLORS[Math.abs(id) % AVATAR_COLORS.length],
+      }}
       aria-hidden="true"
     >
       {initials(name)}
@@ -45,7 +63,17 @@ export function Avatar({ name, id, size = 32 }: { name: string; id: number; size
   );
 }
 
-export function PageHeader({ kicker, title, sub, actions }: { kicker?: ReactNode; title: ReactNode; sub?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({
+  kicker,
+  title,
+  sub,
+  actions,
+}: {
+  kicker?: ReactNode;
+  title: ReactNode;
+  sub?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
     <header className="page-head">
       <div className="page-head-text">
@@ -98,7 +126,9 @@ export function Modal({
     if (!('closedBy' in HTMLDialogElement.prototype)) {
       const outside = (e: PointerEvent) => {
         const r = dialog.getBoundingClientRect();
-        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        return (
+          e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
+        );
       };
       let pressedOutside = false;
       const onDown = (e: PointerEvent) => {
@@ -131,7 +161,12 @@ export function Modal({
     >
       <div className="modal-head">
         <h1 id={titleId}>{title}</h1>
-        <button type="button" className="icon-btn" onClick={() => dialogRef.current?.close()} aria-label="Đóng hộp thoại">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => dialogRef.current?.close()}
+          aria-label="Đóng hộp thoại"
+        >
           <Icon name="close" />
         </button>
       </div>
@@ -141,7 +176,15 @@ export function Modal({
   );
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className="empty">
       <div className="empty-title">{title}</div>
@@ -168,7 +211,13 @@ export function ErrorBox({ error }: { error: unknown }) {
   );
 }
 
-export function Badge({ tone = 'plain', children }: { tone?: 'plain' | 'ink' | 'accent' | 'good' | 'bad' | 'warn'; children: ReactNode }) {
+export function Badge({
+  tone = 'plain',
+  children,
+}: {
+  tone?: 'plain' | 'ink' | 'accent' | 'good' | 'bad' | 'warn';
+  children: ReactNode;
+}) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
@@ -201,10 +250,28 @@ export function Tabs<T extends string>({
   );
 }
 
-export function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; disabled?: boolean }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  hint,
+  disabled,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: ReactNode;
+  hint?: ReactNode;
+  disabled?: boolean;
+}) {
   return (
     <label className={`toggle ${disabled ? 'disabled' : ''}`}>
-      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
       <span className="toggle-track" aria-hidden="true">
         <span className="toggle-thumb" />
       </span>

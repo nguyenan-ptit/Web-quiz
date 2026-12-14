@@ -8,11 +8,18 @@ const ROLES = ['player', 'host'] as const;
 
 export default function HistoryPage() {
   const [role, setRole] = useUrlState('role', 'player', ROLES);
-  const { data, error, isLoading } = useQuery({ queryKey: ['games', role], queryFn: () => gameApi.list(role) });
+  const { data, error, isLoading } = useQuery({
+    queryKey: ['games', role],
+    queryFn: () => gameApi.list(role),
+  });
 
   return (
     <div className="page">
-      <PageHeader kicker="Lịch sử" title="Các trận đã qua" sub="Trận bạn đã chơi và trận bạn đã tổ chức." />
+      <PageHeader
+        kicker="Lịch sử"
+        title="Các trận đã qua"
+        sub="Trận bạn đã chơi và trận bạn đã tổ chức."
+      />
       <Tabs
         label="Vai trò"
         value={role}
@@ -35,7 +42,12 @@ export default function HistoryPage() {
           }
         />
       ) : (
-        <div className="panel panel-flush table-wrap" tabIndex={0} role="region" aria-label="Bảng lịch sử trận đấu">
+        <div
+          className="panel panel-flush table-wrap"
+          tabIndex={0}
+          role="region"
+          aria-label="Bảng lịch sử trận đấu"
+        >
           <table className="table">
             <thead>
               <tr>
@@ -87,10 +99,16 @@ export default function HistoryPage() {
                       <td className="num strong">{g.myScore}</td>
                     </>
                   ) : (
-                    <td className={g.status === 'FINISHED' ? '' : 'text-bad'}>{GAME_STATUS_LABEL[g.status]}</td>
+                    <td className={g.status === 'FINISHED' ? '' : 'text-bad'}>
+                      {GAME_STATUS_LABEL[g.status]}
+                    </td>
                   )}
                   <td className="cell-action">
-                    <Link to={`/games/${g.id}/result`} className="btn btn-sm btn-quiet" aria-label={`Xem kết quả trận ${g.quizTitle} lúc ${fmtDateTime(g.startedAt)}`}>
+                    <Link
+                      to={`/games/${g.id}/result`}
+                      className="btn btn-sm btn-quiet"
+                      aria-label={`Xem kết quả trận ${g.quizTitle} lúc ${fmtDateTime(g.startedAt)}`}
+                    >
                       Xem
                     </Link>
                   </td>

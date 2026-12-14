@@ -18,7 +18,10 @@ export default function QuizSetsPage() {
   const me = useAuth((s) => s.user)!;
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { data, isLoading, error } = useQuery({ queryKey: ['quiz-sets', scope], queryFn: () => quizSetApi.list(scope) });
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['quiz-sets', scope],
+    queryFn: () => quizSetApi.list(scope),
+  });
 
   const copy = useMutation({
     mutationFn: quizSetApi.copy,
@@ -87,7 +90,9 @@ export default function QuizSetsPage() {
               <li key={s.id} className="set-row">
                 <div className="set-main">
                   <div className="set-tags">
-                    <span className={`vis vis-${s.visibility}`}>{s.visibility === 'PUBLIC' ? 'Công khai' : 'Riêng tư'}</span>
+                    <span className={`vis vis-${s.visibility}`}>
+                      {s.visibility === 'PUBLIC' ? 'Công khai' : 'Riêng tư'}
+                    </span>
                     {s.copiedFromId && <span className="muted">bản sao</span>}
                     {!mine && <span className="muted">của {s.ownerName}</span>}
                   </div>
@@ -123,13 +128,25 @@ export default function QuizSetsPage() {
                       <Link className="btn btn-sm btn-quiet" to={`/quiz-sets/${s.id}/stats`}>
                         Thống kê
                       </Link>
-                      <button className="btn btn-sm btn-danger-quiet" onClick={() => { remove.reset(); setToDelete(s); }}>
+                      <button
+                        className="btn btn-sm btn-danger-quiet"
+                        onClick={() => {
+                          remove.reset();
+                          setToDelete(s);
+                        }}
+                      >
                         Xóa
                       </button>
                     </>
                   ) : (
-                    <button className="btn btn-sm" disabled={copy.isPending} onClick={() => copy.mutate(s.id)}>
-                      {copy.isPending && copy.variables === s.id ? 'Đang sao chép…' : 'Sao chép về kho'}
+                    <button
+                      className="btn btn-sm"
+                      disabled={copy.isPending}
+                      onClick={() => copy.mutate(s.id)}
+                    >
+                      {copy.isPending && copy.variables === s.id
+                        ? 'Đang sao chép…'
+                        : 'Sao chép về kho'}
                     </button>
                   )}
                 </div>
@@ -149,14 +166,21 @@ export default function QuizSetsPage() {
               <button className="btn btn-quiet" onClick={() => setToDelete(null)}>
                 Hủy
               </button>
-              <button className="btn btn-danger" disabled={remove.isPending} onClick={() => remove.mutate(toDelete.id)}>
+              <button
+                className="btn btn-danger"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(toDelete.id)}
+              >
                 {remove.isPending ? 'Đang xóa…' : 'Xóa bộ đề'}
               </button>
             </>
           }
         >
           <ErrorBox error={remove.error} />
-          <p>Bộ đề bị xóa mềm. Lịch sử các trận đã chơi vẫn giữ nguyên vì trận chạy trên bản chụp của bộ đề.</p>
+          <p>
+            Bộ đề bị xóa mềm. Lịch sử các trận đã chơi vẫn giữ nguyên vì trận chạy trên bản chụp của
+            bộ đề.
+          </p>
         </Modal>
       )}
     </div>
@@ -180,7 +204,10 @@ function OpenByCode() {
         <h2 id="code-entry-title" className="panel-title">
           Có mã bộ đề?
         </h2>
-        <p className="muted small">Nhập mã 8 ký tự hoặc dán liên kết người khác gửi để xem và sao chép bộ đề, kể cả bộ đề riêng tư.</p>
+        <p className="muted small">
+          Nhập mã 8 ký tự hoặc dán liên kết người khác gửi để xem và sao chép bộ đề, kể cả bộ đề
+          riêng tư.
+        </p>
       </div>
       <div className="code-entry-row">
         <label className="sr-only" htmlFor="set-code">
@@ -236,19 +263,45 @@ function CreateSetModal({ onClose }: { onClose: () => void }) {
       <form className="form" onSubmit={submit}>
         <label className="field">
           <span className="field-label">Tên bộ đề</span>
-          <input name="set-title" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={120} autoComplete="off" placeholder="VD: Ôn tập chương 3…" autoFocus />
+          <input
+            name="set-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            maxLength={120}
+            autoComplete="off"
+            placeholder="VD: Ôn tập chương 3…"
+            autoFocus
+          />
         </label>
         <label className="field">
           <span className="field-label">Mô tả</span>
-          <textarea name="set-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+          <textarea
+            name="set-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={3}
+          />
         </label>
         <fieldset className="field">
           <legend className="field-label">Hiển thị</legend>
           <div className="segmented" role="radiogroup" aria-label="Hiển thị">
-            <button type="button" role="radio" aria-checked={visibility === 'PRIVATE'} className={visibility === 'PRIVATE' ? 'active' : ''} onClick={() => setVisibility('PRIVATE')}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={visibility === 'PRIVATE'}
+              className={visibility === 'PRIVATE' ? 'active' : ''}
+              onClick={() => setVisibility('PRIVATE')}
+            >
               Riêng tư
             </button>
-            <button type="button" role="radio" aria-checked={visibility === 'PUBLIC'} className={visibility === 'PUBLIC' ? 'active' : ''} onClick={() => setVisibility('PUBLIC')}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={visibility === 'PUBLIC'}
+              className={visibility === 'PUBLIC' ? 'active' : ''}
+              onClick={() => setVisibility('PUBLIC')}
+            >
               Công khai
             </button>
           </div>
