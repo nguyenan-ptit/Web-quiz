@@ -1,0 +1,4 @@
+﻿type,content,choice1,choice2,correct,timeSec,points,explanation
+SINGLE,[OK] Câu trước dòng lỗi,A,B,1,20,100,
+SINGLE,"[LỖI] Ngoặc kép không đóng,A,B,1,20,100,
+SINGLE,Câu sau,A,B,1,20,100,
