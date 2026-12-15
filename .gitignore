@@ -1,1 +1,24 @@
 /.env
+/out/
+
+# Local IDE and assistant files
+.idea/
+.claude/
+.agents/
+*.iml
+
+# Supplementary files at the repository root
+/*.docx
+/*.pdf
+/*.png
+/INSTRUCTION.md
+/Quiz_Database.md
+/REVIEW.md
+/requirements.txt
+/statics/*
+!/statics/logo.png
+!/statics/diagram.png
+
+# Word temporary files
+~$*.docx
+~WRL*.tmp

@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
       // Mở cho mạng LAN để điện thoại quét mã QR vào phòng được.
       host: true,
       // Cho phép truy cập qua Cloudflare Quick Tunnel (cloudflared tunnel --url http://localhost:5173).
-      allowedHosts: ['.trycloudflare.com'],
+      allowedHosts: ['.trycloudflare.com', 'quiz.testdemo.id.vn'],
       proxy: {
         '/api': { target, changeOrigin: true },
         '/ws': { target, ws: true },
